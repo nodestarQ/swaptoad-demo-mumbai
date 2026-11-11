@@ -1,0 +1,351 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-paper: #fff6e8;
+  --color-paper-2: #ffeed6;
+  --color-ink: #241b12;
+  --color-ink-2: #6b5b4a;
+  --color-ink-3: #a3937f;
+  --color-line: #241b12;
+
+  --color-toad: #2fa85f;
+  --color-toad-lite: #7be0a0;
+  --color-toad-deep: #1c7a43;
+  --color-pink: #ff4f81;
+  --color-sun: #ffc53d;
+  --color-sky: #3e8ef7;
+  --color-grape: #9a5cf5;
+
+  --color-common: #8e9aa8;
+  --color-uncommon: #37b26b;
+  --color-rare: #3e8ef7;
+  --color-epic: #9a5cf5;
+
+  --font-display: 'Fredoka', 'Nunito', ui-rounded, system-ui, sans-serif;
+  --font-body: 'Nunito', ui-rounded, system-ui, sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --radius-tile: 18px;
+  --radius-card: 22px;
+  --radius-blob: 30px;
+}
+
+:root {
+  --ink: #241b12;
+  /* phone tilt, -1..1, written by lib/tilt.ts */
+  --tx: 0;
+  --ty: 0;
+  --tm: 0;
+  --pop: 3px 3px 0 var(--ink);
+  --pop-lg: 5px 5px 0 var(--ink);
+  --pop-sm: 2px 2px 0 var(--ink);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  color-scheme: light;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  background-image: radial-gradient(var(--color-paper-2) 1.4px, transparent 1.4px);
+  background-size: 18px 18px;
+  font-weight: 600;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.no-bar::-webkit-scrollbar {
+  display: none;
+}
+.no-bar {
+  scrollbar-width: none;
+}
+
+/* ---------- ink-outline primitives ---------- */
+
+@layer components {
+  .ink {
+    border: 2.5px solid var(--ink);
+  }
+
+  .pop {
+    box-shadow: var(--pop);
+  }
+  .pop-lg {
+    box-shadow: var(--pop-lg);
+  }
+  .pop-sm {
+    box-shadow: var(--pop-sm);
+  }
+
+  .panel {
+    background: #fff;
+    border: 2.5px solid var(--ink);
+    border-radius: var(--radius-card);
+    box-shadow: var(--pop);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1;
+    padding: 0.95rem 1.25rem;
+    border: 2.5px solid var(--ink);
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: var(--pop);
+    transition:
+      transform 90ms ease,
+      box-shadow 90ms ease,
+      filter 120ms ease;
+    user-select: none;
+  }
+  .btn:active:not(:disabled) {
+    transform: translate(3px, 3px);
+    box-shadow: 0 0 0 var(--ink);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    box-shadow: var(--pop-sm);
+    cursor: not-allowed;
+  }
+  .btn-lg {
+    padding: 1.15rem 1.5rem;
+    font-size: 1.15rem;
+    box-shadow: var(--pop-lg);
+  }
+  .btn-lg:active:not(:disabled) {
+    transform: translate(5px, 5px);
+  }
+  .btn-sm {
+    padding: 0.55rem 0.85rem;
+    font-size: 0.85rem;
+    box-shadow: var(--pop-sm);
+  }
+  .btn-sm:active:not(:disabled) {
+    transform: translate(2px, 2px);
+  }
+  .btn-go {
+    background: var(--color-toad);
+    color: #fff;
+  }
+  .btn-hot {
+    background: var(--color-pink);
+    color: #fff;
+  }
+  .btn-sun {
+    background: var(--color-sun);
+  }
+  .btn-sky {
+    background: var(--color-sky);
+    color: #fff;
+  }
+  .btn-ghost {
+    background: transparent;
+    box-shadow: none;
+    border-color: transparent;
+  }
+  .btn-ghost:active:not(:disabled) {
+    transform: translate(0, 1px);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.6rem;
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    background: #fff;
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .field {
+    width: 100%;
+    padding: 0.9rem 1rem;
+    border: 2.5px solid var(--ink);
+    border-radius: 16px;
+    background: #fff;
+    outline: none;
+    font-weight: 700;
+  }
+  .field:focus {
+    box-shadow: var(--pop-sm);
+  }
+  .field::placeholder {
+    color: var(--color-ink-3);
+    font-weight: 600;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    letter-spacing: 0.02em;
+  }
+
+  .label {
+    font-family: var(--font-display);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-ink-2);
+  }
+
+  .tape {
+    position: absolute;
+    width: 74px;
+    height: 22px;
+    background: rgba(255, 197, 61, 0.65);
+    border: 1.5px solid rgba(36, 27, 18, 0.25);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08);
+  }
+}
+
+/* ---------- motion ---------- */
+
+@keyframes pop-in {
+  0% {
+    transform: scale(0.82) translateY(6px);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.04) translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+.a-pop {
+  animation: pop-in 320ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(-1.6deg);
+  }
+  50% {
+    transform: rotate(1.6deg);
+  }
+}
+.a-wiggle {
+  animation: wiggle 2.4s ease-in-out infinite;
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.a-bob {
+  animation: bob 2.8s ease-in-out infinite;
+}
+
+@keyframes shake {
+  10%,
+  90% {
+    transform: translateX(-1px) rotate(-1deg);
+  }
+  20%,
+  80% {
+    transform: translateX(2px) rotate(1.4deg);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-4px) rotate(-2deg);
+  }
+  40%,
+  60% {
+    transform: translateX(4px) rotate(2deg);
+  }
+}
+.a-shake {
+  animation: shake 620ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes sweep {
+  0% {
+    transform: translateX(-140%) rotate(18deg);
+  }
+  100% {
+    transform: translateX(240%) rotate(18deg);
+  }
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.a-rays {
+  animation: spin-slow 14s linear infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

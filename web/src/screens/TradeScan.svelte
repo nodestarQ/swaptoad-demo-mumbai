@@ -1,0 +1,33 @@
+<script lang="ts">
+  import { payloadFrom } from '@swaptoad/sdk'
+  import Screen from '../components/Screen.svelte'
+  import Scanner from '../components/Scanner.svelte'
+  import { go } from '../lib/router.svelte'
+
+  let err = $state('')
+
+  function take(text: string) {
+    const offer = text.includes('#/t/') ? payloadFrom(text, 't') : null
+    const binder = text.includes('#/b/') ? payloadFrom(text, 'b') : null
+    const gift = text.includes('#/g/') ? payloadFrom(text, 'g') : null
+    if (offer) return go(`/t/${offer}`)
+    if (binder) return go(`/b/${binder}`)
+    if (gift) return go(`/g/${gift}`)
+    if (text.includes('#/join/')) return (err = "That's an invite code, you're already in.")
+    err = "That's not a trade code."
+  }
+</script>
+
+<Screen showBack backTo="/trade" title="Scan a code">
+  <Scanner onresult={take} hint="Point at their offer, their binder or a gift." placeholder="paste their link" manualLabel="or paste their link" />
+  {#if err}<p class="err a-shake">{err}</p>{/if}
+</Screen>
+
+<style>
+  .err {
+    margin: 1rem 0 0;
+    text-align: center;
+    color: var(--color-pink);
+    font-weight: 800;
+  }
+</style>

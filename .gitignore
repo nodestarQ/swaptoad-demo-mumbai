@@ -1,0 +1,13 @@
+node_modules
+dist
+artifacts
+cache
+types
+coverage
+circuits/target
+.env
+*.local
+.shop
+secrets/
+!sdk/src/artifacts/
+*.env

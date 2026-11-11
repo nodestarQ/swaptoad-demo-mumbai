@@ -1,0 +1,20 @@
+{
+  "name": "swaptoad-demo-mumbai",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.24.0",
+  "scripts": {
+    "chain": "pnpm --filter @swaptoad/contracts chain",
+    "deploy:local": "pnpm --filter @swaptoad/contracts deploy:local && pnpm --filter @swaptoad/relayer stock",
+    "deploy:sepolia": "set -a && . ./secrets/sepolia.env && set +a && pnpm --filter @swaptoad/contracts deploy:sepolia && DEPLOYMENT=sepolia pnpm --filter @swaptoad/relayer stock",
+    "staff:sepolia": "set -a && . ./secrets/sepolia.env && set +a && DEPLOYMENT=sepolia pnpm --filter @swaptoad/relayer staff",
+    "relayer": "pnpm --filter @swaptoad/relayer start",
+    "web": "pnpm --filter @swaptoad/web dev",
+    "web:phone": "pnpm --filter @swaptoad/web dev:phone",
+    "build:sepolia": "VITE_DEPLOYMENT=sepolia pnpm --filter @swaptoad/web build",
+    "test": "pnpm --filter @swaptoad/contracts test",
+    "test:e2e": "pnpm --filter @swaptoad/relayer test",
+    "check": "pnpm --filter @swaptoad/sdk typecheck && pnpm --filter @swaptoad/web check",
+    "add-staff-flies:sepolia": "set -a && . ./secrets/sepolia.env && set +a && pnpm --filter @swaptoad/contracts add-staff-flies:sepolia"
+  }
+}

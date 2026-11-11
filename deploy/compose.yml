@@ -1,0 +1,20 @@
+# The relayer as a container next to the host's nginx. From the repo root on the server:
+#   docker compose -f deploy/compose.yml up -d --build
+services:
+  relayer:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    # RPC_URL and RELAYER_KEY, see relayer.env.example. Never in the image
+    env_file: /etc/swaptoad/relayer.env
+    volumes:
+      # the shop key file and the log index: the only state, keep a backup
+      - /var/www/swaptoad/shop:/app/relayer/.shop
+      # nginx serves the web build from here
+      - /var/www/swaptoad/web:/srv/web
+    # only nginx on this machine talks to it
+    ports:
+      - "127.0.0.1:8787:8787"
+    restart: unless-stopped
+    # on an update the relayer lets transactions under way land before it exits, see shutdown in server.ts
+    stop_grace_period: 60s

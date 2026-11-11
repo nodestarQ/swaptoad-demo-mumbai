@@ -1,0 +1,20 @@
+{
+  "deployId": "0xa5905e4bf4ce4a24",
+  "chainId": 11155111,
+  "gigaIndex": 0,
+  "deployBlock": 12043818,
+  "treeId": "2",
+  "totalSupply": 1060,
+  "contracts": {
+    "warptoad": "0xec9faf303493b2c1d142a993e66cdf192533b641",
+    "verifier": "0xb5be3ca1f81ba318107b09074f0109907e60e100",
+    "chainConfig": "0xd6911e33ee896977435978e71a2d9e18dc2ec307",
+    "forwarder": "0x15e364a570c10fc37f22974c915fdedb8aaab691",
+    "cards": "0x23f1cd338f1a8f8c1d784023c5c904c6dff1357e",
+    "gacha": "0x2548028f0ff3718ff50c784bfbab48397a73d43b",
+    "vault": "0x3cea1c7d9c429ac60e9e292d3aaa78d94d7e4692",
+    "flies": "0x97489833cc53f9e1a64b202fb8a1ddc5607ddeb9",
+    "fliesVault": "0xb9f172e4ff1b4fd09a32576adba8c3cf13af5b52",
+    "staffFlies": "0x7d3c816bfadf00ca1ba966bae5bbf009ed9d67b7"
+  }
+}

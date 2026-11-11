@@ -1,0 +1,23 @@
+# /etc/systemd/system/swaptoad-relayer.service
+# The relayer: sponsors gas, runs the pack shop, proxies /rpc. Reads its settings from /etc/swaptoad/relayer.env
+[Unit]
+Description=swaptoad relayer and pack shop
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=swaptoad
+Group=swaptoad
+WorkingDirectory=/var/www/swaptoad/app/relayer
+EnvironmentFile=/etc/swaptoad/relayer.env
+ExecStart=/usr/bin/node src/server.ts
+Restart=on-failure
+RestartSec=3
+# the shop file (relayer/.shop) is the only thing it writes
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/www/swaptoad/app/relayer/.shop
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

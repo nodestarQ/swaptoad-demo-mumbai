@@ -1,0 +1,21 @@
+{
+  "name": "@swaptoad/relayer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/relayer.ts" },
+  "scripts": {
+    "start": "node src/server.ts",
+    "stock": "node src/stock.ts",
+    "staff": "node src/staff.ts",
+    "test": "node --test --test-concurrency=1 test/*.test.ts"
+  },
+  "dependencies": {
+    "@swaptoad/sdk": "workspace:*",
+    "viem": "^2.55.19"
+  },
+  "devDependencies": {
+    "@types/node": "^22.8.5",
+    "typescript": "~6.0.3"
+  }
+}

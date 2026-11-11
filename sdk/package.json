@@ -1,0 +1,39 @@
+{
+  "name": "@swaptoad/sdk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./deployments": "./src/deployments.ts",
+    "./prover": "./src/prover.ts"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@aztec/bb.js": "5.0.0-nightly.20260525",
+    "@noble/hashes": "1.8.0",
+    "@noir-lang/noir_js": "1.0.0-beta.22",
+    "@warptoad/skinny-fat-imt-js": "0.0.8",
+    "@zk-kit/eddsa-poseidon": "1.1.0",
+    "@zk-kit/lean-imt": "2.2.5",
+    "@zkpassport/poseidon2": "0.6.2",
+    "viem": "^2.55.19"
+  },
+  "devDependencies": {
+    "@types/node": "^22.8.5",
+    "typescript": "~6.0.3"
+  },
+  "imports": {
+    "#eddsa": {
+      "node": "./src/eddsa.node.ts",
+      "default": "./src/eddsa.browser.ts"
+    },
+    "#circuit": {
+      "node": "./src/circuit.node.ts",
+      "default": "./src/circuit.browser.ts"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+# swaptoad on one domain: the web build as static files, /relay/* and /rpc to the relayer on :8787.
+# Caddy gets the https certificates by itself, once the domain's A record points at this server
+
+www.swaptoad.xyz {
+	redir https://swaptoad.xyz{uri} permanent
+}
+
+swaptoad.xyz {
+	encode zstd gzip
+
+	# cross-origin isolation gives bb.js SharedArrayBuffer, so phones prove with every core.
+	# credentialless instead of require-corp keeps Google Fonts working
+	header {
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Embedder-Policy credentialless
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+
+	handle /rpc {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle /relay/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle {
+		root * /var/www/swaptoad/web
+		# file names under /assets carry a content hash, they never change
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+}

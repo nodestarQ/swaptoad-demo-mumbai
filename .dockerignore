@@ -1,0 +1,11 @@
+# never in an image: keys, the shop's key file, local builds
+secrets
+relayer/.shop
+**/node_modules
+**/dist
+contracts/artifacts
+contracts/cache
+contracts/circuits/target
+assets
+warptoadLogo
+.git
