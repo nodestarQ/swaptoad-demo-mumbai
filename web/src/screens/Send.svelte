@@ -3,6 +3,7 @@
   import { parseEther } from 'viem'
   import Screen from '../components/Screen.svelte'
   import Scanner from '../components/Scanner.svelte'
+  import Sheet from '../components/Sheet.svelte'
   import FlyCoin from '../components/FlyCoin.svelte'
   import Card from '../components/Card.svelte'
   import Icon from '../components/Icon.svelte'
@@ -21,26 +22,35 @@
     toast,
     wallet,
   } from '../lib/store.svelte'
-  import { cardOf } from '../lib/pool'
+  import { RARITY, cardOf } from '../lib/pool'
   import { buzz } from '../lib/util'
 
   // /send/<toad address> from a scanned QR or a shared link, /send?card=<id> from a card's page
   let typed = $state(seg()[1] ?? '')
-  let what = $state<'flies' | 'card'>(query('card') ? 'card' : 'flies')
-  let how = $state<'address' | 'link'>('address')
   let cardId = $state(query('card') ?? '')
+  let how = $state<'address' | 'link'>('address')
   let amount = $state('')
+  let picking = $state(false)
   let scanning = $state(false)
   let looking = $state(false)
   let err = $state('')
 
-  const mine = toadAddress()
+  // the dev-only pretend binder has no keys: nothing is "ours" there
+  const mine = (() => {
+    try {
+      return toadAddress()
+    } catch {
+      return ''
+    }
+  })()
   const address = $derived(addressFrom(typed))
   const balance = $derived(fliesSpendable())
   // on offer means locked: those come off the table first
   const cards = $derived(owned().filter((c) => !isLocked(c)))
   const lockedCount = $derived(owned().length - cards.length)
+  // no card picked: it's Flies
   const card = $derived(cards.find((c) => c.id === cardId))
+  const def = $derived(card ? cardOf(card.tokenId) : null)
   const wei = $derived.by(() => {
     try {
       const v = parseEther(amount.trim().replace(',', '.'))
@@ -49,10 +59,44 @@
       return null
     }
   })
-  const short = (a: string) => `${a.slice(0, 9)}…${a.slice(-6)}`
+  const id4 = (n: number) => `#${String(n).padStart(4, '0')}`
 
-  const thingOk = $derived(what === 'card' ? !!card : wei !== null && wei <= balance)
-  const ready = $derived(thingOk && (how === 'link' || !!address) && !looking)
+  // the button says what's missing, then what it does
+  const cta = $derived.by((): { label: string; ok: boolean } => {
+    if (looking) return { label: 'Looking up their address…', ok: false }
+    if (!card) {
+      if (balance === 0n && cards.length === 0) return { label: 'Nothing to send yet', ok: false }
+      if (wei === null) return { label: 'Enter an amount', ok: false }
+      if (wei > balance) return { label: 'Not enough flies', ok: false }
+    }
+    const thing = card ? def!.name : `${fmtFlies(wei!)} flies`
+    if (how === 'link') return { label: `Wrap ${thing} in a link 🎁`, ok: true }
+    if (!typed.trim()) return { label: 'Enter their address', ok: false }
+    if (!address) return { label: 'Check the address', ok: false }
+    if (address === mine) return { label: "That's your own address", ok: false }
+    return { label: `Send ${thing}`, ok: true }
+  })
+
+  function pick(id: string) {
+    buzz(8)
+    cardId = id
+    amount = ''
+    picking = false
+  }
+
+  function max() {
+    buzz(8)
+    amount = fmtFlies(balance).replace(/[^\d.]/g, '')
+  }
+
+  async function paste() {
+    try {
+      typed = (await navigator.clipboard.readText()).trim()
+      err = ''
+    } catch {
+      err = "Couldn't read the clipboard. Long-press the field to paste."
+    }
+  }
 
   function scanned(text: string) {
     if (!addressFrom(text)) {
@@ -67,8 +111,7 @@
   async function toAddress() {
     // the card leaves `cards` once it's sent: keep it for the toast
     const c = card
-    if (!address || (what === 'card' && !c)) return
-    if (address === mine) return void (err = "That's your own address.")
+    if (!address) return
     looking = true
     let to: Bundle | null = null
     try {
@@ -80,10 +123,10 @@
       looking = false
     }
     if (!to) return void (err = "That address isn't set up yet. Ask them to open Receive in their app once.")
-    const ok = c && what === 'card' ? await sendCardToAddress(to, c.id) : await sendToAddress(to, wei!)
+    const ok = c ? await sendCardToAddress(to, c.id) : await sendToAddress(to, wei!)
     if (!ok) return
     buzz([20, 40, 60])
-    toast(c && what === 'card' ? `Sent ${cardOf(c.tokenId).name} #${c.tokenId}` : `Sent ${fmtFlies(wei!)} 🪰`)
+    toast(c ? `Sent ${cardOf(c.tokenId).name} ${id4(c.tokenId)}` : `Sent ${fmtFlies(wei!)} 🪰`)
     go('/collection', { replace: true })
   }
 
@@ -92,7 +135,7 @@
     const rec = await run(
       'Wrapping the gift',
       'one proof, then only the link can open it',
-      () => (c && what === 'card' ? wallet().giftCard(c.id) : wallet().giftFlies(wei!)),
+      () => (c ? wallet().giftCard(c.id) : wallet().giftFlies(wei!)),
       true,
     )
     if (!rec) return
@@ -107,142 +150,312 @@
   }
 </script>
 
-{#snippet chips(value: string, set: (v: string) => void, options: [string, string][])}
-  <div class="kinds">
-    {#each options as [v, label]}
-      <button class="chip" class:on={value === v} onclick={() => { buzz(8); set(v) }}>{label}</button>
-    {/each}
-  </div>
+{#snippet receive()}
+  <button class="btn btn-sm" onclick={() => go('/receive')}><Icon n="qr" size={16} /> Receive</button>
 {/snippet}
 
-<Screen tabs title="Send" sub="Flies or a card, to someone's toad address or as a gift link.">
-  {#if scanning}
-    <Scanner onresult={scanned} hint="Point at their toad address." placeholder="paste their address" manualLabel="or paste their address" />
-    <button class="btn w" onclick={() => (scanning = false)}>Cancel</button>
-  {:else}
-    <button class="panel me" onclick={() => go('/receive')}>
-      <Icon n="qr" size={22} />
-      <span class="txt">
-        <b>Receive</b>
-        <small class="mono">{short(mine)}</small>
-      </span>
-      <Icon n="right" size={18} />
-    </button>
+<Screen tabs title="Send" right={receive}>
+  <div class="seg" role="tablist">
+    <button role="tab" class:on={how === 'address'} aria-selected={how === 'address'} onclick={() => (how = 'address')}>To an address</button>
+    <button role="tab" class:on={how === 'link'} aria-selected={how === 'link'} onclick={() => (how = 'link')}>As a gift link</button>
+  </div>
 
-    <p class="label">what</p>
-    {@render chips(what, (v) => (what = v as typeof what), [['flies', '🪰 flies'], ['card', '🃏 a card']])}
-    {#if what === 'flies'}
-      <div class="amount">
-        <FlyCoin size={34} />
-        <input class="field mono" bind:value={amount} inputmode="decimal" placeholder="how many flies" />
-      </div>
-      <p class="sm">You have {fmtFlies(balance)}.</p>
-      {#if wei !== null && wei > balance}<p class="warn">You only have {fmtFlies(balance)}.</p>{/if}
-    {:else if cards.length === 0}
-      <p class="sm">{lockedCount ? 'All your cards are on offer. Take one off the table first.' : 'No cards in your binder yet.'}</p>
-    {:else}
-      <div class="grid">
-        {#each cards as c (c.id)}
-          <div class="pick">
-            <Card id={c.tokenId} w={96} selected={cardId === c.id} onclick={() => { buzz(8); cardId = c.id }} />
-            <span class="mono">#{String(c.tokenId).padStart(4, '0')}</span>
+  <div class="stack">
+    <div class="panel box">
+      <p class="label">you send</p>
+      <div class="main">
+        {#if card && def}
+          <div class="thing">
+            <b>{def.name}</b>
+            <small><i style="background:{RARITY[def.rarity].color}"></i>{RARITY[def.rarity].label} · <span class="mono">{id4(card.tokenId)}</span></small>
           </div>
-        {/each}
+        {:else}
+          <input class="amt" bind:value={amount} inputmode="decimal" placeholder="0" aria-label="How many flies" />
+        {/if}
+        <button class="token" onclick={() => (picking = true)}>
+          {#if card}
+            <span class="mini"><Card id={card.tokenId} w={30} /></span> Card
+          {:else}
+            <FlyCoin size={24} /> Flies
+          {/if}
+          <Icon n="down" size={16} w={2.6} />
+        </button>
       </div>
-      {#if lockedCount}<p class="sm">{lockedCount} on offer, not shown. Take them off the table to send them.</p>{/if}
-    {/if}
-
-    <p class="label">how</p>
-    {@render chips(how, (v) => (how = v as typeof how), [['address', 'to their address'], ['link', '🎁 as a gift link']])}
-    {#if how === 'address'}
-      <div class="to">
-        <input class="field mono" bind:value={typed} placeholder="toad1…" autocomplete="off" autocapitalize="off" spellcheck="false" />
-        <button class="btn rnd" onclick={() => (scanning = true)} aria-label="Scan their code"><Icon n="scan" size={20} /></button>
-      </div>
-      {#if typed.trim() && !address}
-        <p class="warn">That isn't a toad address, check for a typo.</p>
-      {:else if address}
-        <p class="sm">to {short(address)}</p>
+      {#if !card}
+        <div class="foot">
+          <span class:bad={wei !== null && wei > balance}>Balance {fmtFlies(balance)}</span>
+          {#if balance > 0n}<button class="max" onclick={max}>Max</button>{/if}
+        </div>
       {/if}
-      <p class="sm">They get it without doing anything. Nobody else sees who sent what to whom. There's no taking it back.</p>
-    {:else}
-      <p class="sm">You get a link. Whoever opens it first gets the {what === 'card' ? 'card' : 'flies'}. Until then you can take it back.</p>
-    {/if}
+    </div>
 
-    {#if err}<p class="warn a-shake">{err}</p>{/if}
-    <button class="btn btn-lg btn-go w go" disabled={!ready} onclick={send}>
-      {looking ? 'Looking up their address…' : how === 'link' ? 'Wrap it up 🎁' : 'Send'}
-    </button>
-  {/if}
+    <div class="arrow" aria-hidden="true"><Icon n="down" size={20} w={2.8} /></div>
+
+    {#if how === 'address'}
+      <div class="panel box">
+        <p class="label">to</p>
+        <textarea
+          class="addr mono"
+          bind:value={typed}
+          rows="2"
+          placeholder="toad1…"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          aria-label="Their toad address"
+        ></textarea>
+        <div class="foot">
+          {#if typed.trim() && !address}
+            <span class="bad">Not a toad address, check for a typo</span>
+          {:else if address}
+            <span class="ok"><Icon n="check" size={14} w={3} /> Valid toad address</span>
+          {:else}
+            <span>Their toad address</span>
+          {/if}
+          <span class="tools">
+            <button class="max" onclick={paste}>Paste</button>
+            <button class="max" onclick={() => (scanning = true)} aria-label="Scan their code"><Icon n="scan" size={15} w={2.6} /></button>
+          </span>
+        </div>
+      </div>
+    {:else}
+      <div class="panel box link">
+        <p class="label">to</p>
+        <p class="who"><span>🎁</span> Whoever opens the link first</p>
+        <p class="foot"><span>You can take it back until then.</span></p>
+      </div>
+    {/if}
+  </div>
+
+  {#if err}<p class="warn a-shake">{err}</p>{/if}
+  <button class="btn btn-lg btn-go w" disabled={!cta.ok} onclick={send}>{cta.label}</button>
+  <p class="fine">
+    {how === 'address'
+      ? "It lands on their phone by itself. Nobody else sees who sent what to whom, and there's no taking it back."
+      : 'Nobody else sees who sent what to whom.'}
+  </p>
 </Screen>
 
+<Sheet bind:open={picking} title="Send what?">
+  <button class="row panel" class:sel={!card} onclick={() => pick('')}>
+    <FlyCoin size={34} />
+    <span class="txt"><b>Flies</b><small>you have {fmtFlies(balance)}</small></span>
+    {#if !card}<Icon n="check" size={18} w={3} />{/if}
+  </button>
+  <p class="label cardsh">your cards</p>
+  {#if cards.length === 0}
+    <p class="fine">{lockedCount ? 'All your cards are on offer. Take one off the table first.' : 'No cards in your binder yet.'}</p>
+  {:else}
+    <div class="grid">
+      {#each cards as c (c.id)}
+        <div class="pick">
+          <Card id={c.tokenId} w={92} selected={cardId === c.id} onclick={() => pick(c.id)} />
+          <span class="mono">{id4(c.tokenId)}</span>
+        </div>
+      {/each}
+    </div>
+    {#if lockedCount}<p class="fine">{lockedCount} on offer, not shown. Take them off the table to send them.</p>{/if}
+  {/if}
+</Sheet>
+
+<Sheet bind:open={scanning} title="Scan their code">
+  {#if scanning}
+    <Scanner onresult={scanned} hint="Point at their toad address." placeholder="paste their address" manualLabel="or paste their address" />
+  {/if}
+</Sheet>
+
 <style>
-  .me {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    width: 100%;
-    padding: 0.7rem 0.9rem;
-    margin-bottom: 1.1rem;
-    text-align: left;
-  }
-  .me .txt {
+  /* Address | Link, like a swap's tabs */
+  .seg {
     display: grid;
-    flex: 1;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    margin-bottom: 0.9rem;
+    background: var(--color-paper-2);
+    border: 2.5px solid var(--ink);
+    border-radius: 999px;
   }
-  .me small {
-    font-size: 0.78rem;
+  .seg button {
+    padding: 0.5rem 0.4rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.9rem;
     color: var(--color-ink-2);
   }
-  .label {
-    margin: 0 0 0.4rem;
-  }
-  .kinds {
-    display: flex;
-    gap: 0.4rem;
-    margin-bottom: 0.8rem;
-  }
-  .kinds .chip.on {
+  .seg button.on {
     background: var(--ink);
     color: var(--color-paper);
   }
-  .amount {
+
+  .stack {
+    position: relative;
+    display: grid;
+    /* an input's default width must not widen the page */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.35rem;
+    margin-bottom: 1rem;
+  }
+  .box {
+    padding: 0.8rem 1rem 0.75rem;
+  }
+  .box .label {
+    margin: 0 0 0.2rem;
+  }
+  .main {
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    margin-bottom: 0.4rem;
+    min-height: 3.4rem;
   }
-  .amount input {
+  .amt {
     flex: 1;
-    font-size: 1.2rem;
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    font-family: var(--font-display);
+    font-size: 2.4rem;
+    font-weight: 600;
+    color: var(--ink);
   }
-  .grid {
+  .amt::placeholder {
+    color: var(--color-ink-3);
+  }
+  .thing {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.7rem 0.5rem;
-    justify-items: center;
-    margin-bottom: 0.6rem;
-  }
-  .pick {
-    display: grid;
-    justify-items: center;
-    gap: 0.2rem;
-    font-size: 0.75rem;
-  }
-  .to {
-    display: flex;
-    gap: 0.5rem;
-    margin-bottom: 0.5rem;
-  }
-  .to input {
     flex: 1;
     min-width: 0;
-    font-size: 0.85rem;
   }
-  .sm {
-    margin: 0 0 0.8rem;
-    font-size: 0.82rem;
+  .thing b {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    line-height: 1.15;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .thing small {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.8rem;
     color: var(--color-ink-2);
+  }
+  .thing i {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 999px;
+  }
+  /* the token pill: what you send, tap to change */
+  .token {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.6rem 0.35rem 0.4rem;
+    background: var(--color-sun);
+    border: 2.5px solid var(--ink);
+    border-radius: 999px;
+    box-shadow: var(--pop-sm);
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1rem;
+  }
+  .token:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+  }
+  .mini {
+    display: grid;
+    width: 30px;
+    pointer-events: none;
+  }
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 1.6rem;
+    margin: 0.2rem 0 0;
+    font-size: 0.8rem;
+    color: var(--color-ink-2);
+  }
+  .bad {
+    color: var(--color-pink);
+    font-weight: 800;
+  }
+  .ok {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--color-toad-deep);
+    font-weight: 800;
+  }
+  .tools {
+    display: inline-flex;
+    gap: 0.3rem;
+  }
+  .max {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.6rem;
+    background: var(--color-paper-2);
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 0.75rem;
+  }
+  .addr {
+    width: 100%;
+    padding: 0.2rem 0;
+    border: 0;
+    outline: none;
+    resize: none;
+    background: none;
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.35;
+    word-break: break-all;
+  }
+  .addr::placeholder {
+    color: var(--color-ink-3);
+  }
+  .link .who {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 3.4rem;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+  .link .who span {
+    font-size: 1.6rem;
+  }
+  /* the badge between the two boxes */
+  .arrow {
+    position: absolute;
+    left: 50%;
+    top: calc(50% - 0.2rem);
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    margin: -1.2rem 0 0 -1.2rem;
+    background: var(--color-toad-lite);
+    border: 2.5px solid var(--ink);
+    border-radius: 14px;
+  }
+  .w {
+    width: 100%;
   }
   .warn {
     margin: 0 0 0.6rem;
@@ -250,10 +463,47 @@
     font-weight: 800;
     font-size: 0.85rem;
   }
-  .w {
-    width: 100%;
+  .fine {
+    margin: 0.7rem 0 6rem;
+    font-size: 0.78rem;
+    text-align: center;
+    color: var(--color-ink-2);
   }
-  .go {
-    margin-bottom: 6rem;
+
+  /* the picker */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    width: 100%;
+    padding: 0.7rem 0.9rem;
+    text-align: left;
+  }
+  .row.sel {
+    background: var(--color-sun);
+  }
+  .row .txt {
+    display: grid;
+    flex: 1;
+  }
+  .row small {
+    font-size: 0.8rem;
+    color: var(--color-ink-2);
+  }
+  .cardsh {
+    margin: 1.1rem 0 0.5rem;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.7rem 0.5rem;
+    justify-items: center;
+    padding-bottom: 1rem;
+  }
+  .pick {
+    display: grid;
+    justify-items: center;
+    gap: 0.2rem;
+    font-size: 0.75rem;
   }
 </style>
