@@ -31,7 +31,8 @@ import {
 import { signMessage, verifySignature } from "#eddsa";
 import { assetIdOf, FLIES, fliesAssetId, tokenAsset, tokenAssetId, unshieldTarget, type AssetContext, type Token } from "./assets.ts";
 import { deriveField, nullifierSecret, orderKey, ownerHash, ownerKeysHash, type Keys } from "./keys.ts";
-import { makerMessage, publicHashOf, randomMessage } from "./messages.ts";
+import { makerMessage, publicHashOf, randomMessage, type MessageVersion } from "./messages.ts";
+import { MESSAGE_VERSION, sealNote, type Recipient } from "./pq.ts";
 import {
     authSigInputs,
     fakeNote,
@@ -299,8 +300,8 @@ function fakes(n: number): { fake: bigint }[] {
     return Array.from({ length: n }, () => ({ fake: randomField() }));
 }
 
-function randomMessages(n: number): Hex[] {
-    return Array.from({ length: n }, () => randomMessage());
+function randomMessages(n: number, version?: MessageVersion): Hex[] {
+    return Array.from({ length: n }, () => randomMessage(version));
 }
 
 // ---------- lock ----------
@@ -357,7 +358,8 @@ export function listingOf(offer: Offer): { token: Token; amount: bigint } {
 }
 
 /** what both sides rebuild from an offer. The lock holds exactly the listing, so the maker's change is always 0 */
-export function expandOffer(ctx: AssetContext, offer: Offer) {
+/** `version`: of the maker messages the offer was signed with, see offerMessageVersion */
+export function expandOffer(ctx: AssetContext, offer: Offer, version: MessageVersion = MESSAGE_VERSION) {
     const listing = listingOf(offer);
     const listingAssetId = tokenAssetId(ctx, listing.token);
     const payment = paymentOf(offer);
@@ -384,7 +386,7 @@ export function expandOffer(ctx: AssetContext, offer: Offer) {
         assetId: listingAssetId,
         amount: 0n,
     };
-    const makerMessages = [makerMessage(offer.lockSecret, 0), makerMessage(offer.lockSecret, 1)];
+    const makerMessages = [makerMessage(offer.lockSecret, 0, version), makerMessage(offer.lockSecret, 1, version)];
     const { firstMessageHash } = publicHashOf(makerMessages);
     // SwapToadOrder in circuits/src/main.nr
     const authInputs: CircuitCompAuthSigInputs = authSigInputs([
@@ -425,13 +427,25 @@ export function signOffer(
     return { ...unsigned, signature: { x: BigInt(sig.R8[0]), y: BigInt(sig.R8[1]), s: BigInt(sig.S) } };
 }
 
+/**
+ * which maker messages the offer's signature covers: v2, or v1 for an offer signed before v2 existed. null: the
+ * signature checks out with neither. A fill sends the messages of that version, they are in the signature
+ */
+export function offerMessageVersion(ctx: AssetContext, offer: Offer): MessageVersion | null {
+    for (const version of [MESSAGE_VERSION, 1] as const) {
+        const { authInputs } = expandOffer(ctx, offer, version);
+        const ok = verifySignature(
+            hashCircuitComponentAuthSig({ authSigInputs: authInputs }),
+            { R8: [offer.signature.x, offer.signature.y], S: offer.signature.s },
+            [offer.orderPubKey.x, offer.orderPubKey.y],
+        );
+        if (ok) return version;
+    }
+    return null;
+}
+
 export function verifyOffer(ctx: AssetContext, offer: Offer): boolean {
-    const { authInputs } = expandOffer(ctx, offer);
-    return verifySignature(
-        hashCircuitComponentAuthSig({ authSigInputs: authInputs }),
-        { R8: [offer.signature.x, offer.signature.y], S: offer.signature.s },
-        [offer.orderPubKey.x, offer.orderPubKey.y],
-    );
+    return offerMessageVersion(ctx, offer) !== null;
 }
 
 /** the card the maker ends up with after a fill, so the maker's wallet can add it */
@@ -481,10 +495,11 @@ export async function buildFill(
         keyIndex = pay.fly.keyIndex;
         change = { amount: pay.fly.amount - price.amount, keyIndex, sharedNonce: p.changeNonce ?? randomField() };
     }
-    if (!verifyOffer(ctx, offer)) throw new Error("offer signature does not check out");
+    const version = offerMessageVersion(ctx, offer);
+    if (version === null) throw new Error("offer signature does not check out");
     if (ctx.timeStamps.proof_expire_time_stamp >= offer.expiry) throw new Error("offer expired");
 
-    const x = expandOffer(ctx, offer);
+    const x = expandOffer(ctx, offer, version);
     const takerChange: Note = change
         ? flyToNote(ctx, change)
         : { ownerHash: ownerHash(ctx.keys, keyIndex, ctx.gigaIndex), sharedNonce: randomField(), assetId: x.paymentAssetId, amount: 0n };
@@ -502,7 +517,8 @@ export async function buildFill(
         ],
         // slot order is the circuit's: maker change, maker payment, taker change, taker payment
         recipients: [{ note: x.makerChange }, { note: x.makerPayment }, { note: takerChange }, { note: lockToNote(ctx, received) }],
-        messages: [...x.makerMessages, ...randomMessages(2)],
+        // the two other slots the same length as the maker's: one tx never mixes v1 and v2
+        messages: [...x.makerMessages, ...randomMessages(2, version)],
         auth: {
             pub_key: offer.orderPubKey,
             signature: { x: offer.signature.x, y: offer.signature.y, scalar: offer.signature.s },
@@ -617,6 +633,41 @@ export async function buildSend(
         auth: noAuth(),
     });
     return { tx, change };
+}
+
+/**
+ * `amount` Flies from up to 4 notes of one owner to someone's toad address (address.ts). The note goes to their
+ * owner with a random nonce, and its message tells them everything they need to spend it: they find it by trying
+ * every message, nothing to accept. The rest comes back as `change` on key `changeKey`, its message encrypted to
+ * ourselves so a restore finds it the same way. Slots 3 and 4 are noise
+ */
+export async function buildSendTo(
+    ctx: TxContext,
+    p: { notes: FlyNote[]; to: { ownerKeysHash: bigint; recipient: Recipient }; amount: bigint; changeKey: number; self: Recipient },
+): Promise<{ tx: ShieldedTx; change: FlyNote; sent: Note }> {
+    if (p.amount <= 0n) throw new Error("send at least something");
+    const keyIndex = p.notes[0].keyIndex;
+    if (p.notes.some((n) => n.keyIndex !== keyIndex || n.lockIndex !== undefined)) throw new Error("one owner's plain notes per send");
+    const total = p.notes.reduce((n, x) => n + x.amount, 0n);
+    if (total < p.amount) throw new Error("not enough Flies");
+    const sent: Note = {
+        ownerHash: hashOwner({ ownerKeysHash: p.to.ownerKeysHash, gigaIndex: ctx.gigaIndex }),
+        sharedNonce: randomField(),
+        assetId: fliesAssetId(ctx),
+        amount: p.amount,
+    };
+    // random, not a derived nonce: the restore finds it through its message, the counters stay out of it
+    const change: FlyNote = { amount: total - p.amount, keyIndex: p.changeKey, sharedNonce: randomField() };
+    const changeNote = flyToNote(ctx, change);
+    const tx = await proveTx(ctx, {
+        selector: JOIN_SPLIT_SELECTOR,
+        owner: { keyIndex },
+        spends: flySpends(ctx, p.notes),
+        recipients: [{ note: sent }, { note: changeNote }, ...fakes(2)],
+        messages: [sealNote(sent, p.to.recipient), sealNote(changeNote, p.self), ...randomMessages(2)],
+        auth: noAuth(),
+    });
+    return { tx, change, sent };
 }
 
 /**

@@ -18,7 +18,7 @@
   // as big as the gallery's, the actions sit below it
   const w = bigCardWidth()
 
-  const VIA = { gift: 'a gift', pack: 'pack opening', swap: 'swap', refund: 'took it back', lock: 'put on offer' } as const
+  const VIA = { gift: 'a gift', pack: 'pack opening', swap: 'swap', refund: 'took it back', lock: 'put on offer', received: 'sent to your toad address' } as const
 
   async function takeBack() {
     if (!c) return

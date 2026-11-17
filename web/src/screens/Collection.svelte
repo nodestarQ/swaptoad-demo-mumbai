@@ -65,6 +65,10 @@
         <button class="gl" onclick={() => go(`/gift?id=${g.id}`)}>🎁 {fmtFlies(BigInt(g.flies!))} waiting in a gift</button>
       {/each}
       <button class="btn btn-sm act" onclick={() => go('/gift')} disabled={balance === 0n}>🎁 Gift flies</button>
+      <div class="pair">
+        <button class="btn btn-sm" onclick={() => go('/send')} disabled={balance === 0n}>Send</button>
+        <button class="btn btn-sm" onclick={() => go('/receive')}>Receive</button>
+      </div>
     </div>
 
     {#if packs > 0}
@@ -231,6 +235,17 @@
   .box small + .act,
   .gl + .act {
     margin-top: auto;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.3rem;
+    width: 100%;
+  }
+  .pair .btn {
+    padding-left: 0.2rem;
+    padding-right: 0.2rem;
+    font-size: 0.78rem;
   }
   .duo .box > :last-child {
     margin-top: auto;

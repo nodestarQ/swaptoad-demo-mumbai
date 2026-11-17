@@ -7,6 +7,8 @@
  *   GET  /shop      -> listings free, reserved and sold
  *   GET  /pool      -> where each card is, from the log index
  *   GET  /notes     -> every tx's nullifiers and commitments, for restoring from 12 words, see notesTable
+ *   GET  /inbox?from=<block> -> the v2 Message logs from there on, for the toad address inbox, see inbox.ts
+ *   GET  /registry?from=<n>  -> toad address bundles from position n on, POST /registry { bundle }, see registry.ts
  *   GET  /market    -> open market listings, POST /market a MarketPost, POST /market/peek { id }, see market.ts
  *   POST /batch     { codes } -> a batch link's status, GET /batch/<id>, POST /batch/<id>/take { holder } -> { payload },
  *                   POST /batch/<id>/close { signature }, see batch.ts
@@ -34,6 +36,8 @@ import { PackShop, shopStatePath } from "./shop.ts";
 import { Market, marketStatePath, spentOnChain, type SpentCheck } from "./market.ts";
 import { buildNoteTable } from "./notes.ts";
 import { Batches, batchStatePath, BatchRefused } from "./batch.ts";
+import { Inbox } from "./inbox.ts";
+import { Registry, RegistryRefused, registryStatePath } from "./registry.ts";
 
 const PORT = Number(process.env.PORT ?? 8787);
 if (!isLocal && (!process.env.RPC_URL || !process.env.RELAYER_KEY)) {
@@ -84,12 +88,15 @@ const allow = limiter({
     peek: { perMinute: 30, burst: 10 },
     // a link posted publicly: one person takes one code, a script trying to empty the batch gets slowed down
     batch: { perMinute: 4, burst: 3 },
+    // a phone registers once, but a booth's wifi puts many phones behind one IP. A script filling the registry gets
+    // slowed down, REGISTRY_MAX caps it
+    register: { perMinute: 30, burst: 20 },
     rpc: { perMinute: 1200, burst: 600 },
     // a phone asks every 5 s, a booth's wifi puts hundreds of phones behind one IP. The feed answers from memory,
     // this only stops a script from flooding it
     feed: { perMinute: 20_000, burst: 2_000 },
 });
-const RULE: Record<string, string> = { "/forward": "tx", "/shielded": "tx", "/shop/pack": "pack", "/market": "market", "/market/peek": "peek" };
+const RULE: Record<string, string> = { "/forward": "tx", "/shielded": "tx", "/shop/pack": "pack", "/market": "market", "/market/peek": "peek", "/registry": "register" };
 
 const relayer = createRelayer({ rpcUrl: RPC_URL, privateKey: KEY, deployment: localDeployment, onBlock: (b) => {
         readCache.sawBlock(b);
@@ -130,6 +137,9 @@ const spent: SpentCheck = index
           return ns.map((n) => seen.has(n));
       }
     : spentOnChain(relayer.client, localDeployment);
+// the toad address inbox: every v2 message, settled from the index, the unsettled blocks from the feed
+const inbox = index ? new Inbox({ index, warptoad: localDeployment.contracts.warptoad, head: () => feed?.headLogs() ?? [] }) : undefined;
+const registry = new Registry(registryStatePath(shopStatePath(localDeployment), localDeployment));
 const batches = new Batches({ deployment: localDeployment, client: relayer.client, path: batchStatePath(shopStatePath(localDeployment), localDeployment) });
 const market = new Market({ deployment: localDeployment, client: relayer.client, checker: shop.wallet, spent, path: marketStatePath(shopStatePath(localDeployment), localDeployment) });
 
@@ -281,6 +291,21 @@ createServer(async (req, res) => {
             res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" });
             return res.end(notesTable());
         }
+        if (req.method === "GET" && path === "/inbox") {
+            if (!inbox) return reply(res, 503, { error: "no inbox here: the log index is off (LOG_INDEX=0)" });
+            if (!allow("feed", ip)) return reply(res, 429, { error: "slow down a little and try again" });
+            const from = url.searchParams.get("from") ?? "";
+            if (!/^\d{1,12}$/.test(from)) return reply(res, 400, { error: "from: a block number" });
+            res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" });
+            return res.end(JSON.stringify(inbox.answer(BigInt(from))));
+        }
+        if (req.method === "GET" && path === "/registry") {
+            if (!allow("feed", ip)) return reply(res, 429, { error: "slow down a little and try again" });
+            const from = Math.max(0, Math.floor(Number(url.searchParams.get("from") ?? 0)) || 0);
+            res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" });
+            return res.end(JSON.stringify(registry.answer(from)));
+        }
+        if (req.method === "POST" && path === "/registry") return reply(res, 200, registry.register((await body<{ bundle: unknown }>(req)).bundle));
         if (req.method === "GET" && path === "/market") return reply(res, 200, { listings: await market.list() });
         if (req.method === "POST" && path === "/market") return reply(res, 200, await market.post(await body<MarketPost>(req)));
         if (req.method === "POST" && path === "/market/peek") {
@@ -315,6 +340,7 @@ createServer(async (req, res) => {
         reply(res, 404, { error: "not found" });
     } catch (e) {
         if (e instanceof BatchRefused) return reply(res, e.status, { error: e.message });
+        if (e instanceof RegistryRefused) return reply(res, 400, { error: e.message });
         const error = reasonOf(e);
         // the tx may be out there: the app keeps what it prepared, see MaybeSent
         if (e instanceof MaybeSent) {
@@ -332,5 +358,6 @@ createServer(async (req, res) => {
     console.log(s.total ? `shop     ${s.free} free, ${s.reserved} reserved, ${s.sold} sold` : "shop     not stocked: run the deploy (it stocks), then restart the relayer");
     console.log(`market   ${market.size} listed`);
     console.log(`batches  ${batches.size} open`);
+    console.log(`registry ${registry.size} toad addresses`);
     console.log(feed ? `feed     on, the relayer's clock: a block check every ${Number(process.env.HEAD_MS ?? 12_000) / 1000} s while phones watch, every ${Number(process.env.IDLE_MS ?? 60_000) / 1000} s otherwise` : "feed     off: the log index is off");
 });

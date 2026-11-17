@@ -3,6 +3,7 @@
   import Screen from '../components/Screen.svelte'
   import Scanner from '../components/Scanner.svelte'
   import { go } from '../lib/router.svelte'
+  import { addressFrom } from '../lib/store.svelte'
 
   let err = $state('')
 
@@ -13,6 +14,8 @@
     if (offer) return go(`/t/${offer}`)
     if (binder) return go(`/b/${binder}`)
     if (gift) return go(`/g/${gift}`)
+    const toad = addressFrom(text)
+    if (toad) return go(`/send/${toad}`)
     if (text.includes('#/join/')) return (err = "That's an invite code, you're already in.")
     err = "That's not a trade code."
   }

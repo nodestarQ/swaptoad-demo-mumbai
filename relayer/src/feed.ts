@@ -111,6 +111,11 @@ export class Feed {
         return this.state?.block ?? -1n;
     }
 
+    /** the logs of the unsettled blocks, refetched every block. For the inbox (inbox.ts) */
+    headLogs(): RpcLog[] {
+        return this.state?.headLogs ?? [];
+    }
+
     /** a phone asked: tick every HEAD_MS for a while */
     touch() {
         this.asked = Date.now();

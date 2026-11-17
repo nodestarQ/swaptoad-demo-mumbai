@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fly } from 'svelte/transition'
   import { R, go } from './lib/router.svelte'
-  import { S, checkFills, deployment, enterDemo, fmtFlies, leaveDemo, refresh, resync, toast, waiting } from './lib/store.svelte'
+  import { S, checkFills, checkInbox, deployment, enterDemo, fmtFlies, leaveDemo, refresh, resync, toast, waiting } from './lib/store.svelte'
   import { cardOf } from './lib/pool'
   import { U, watchStatus } from './lib/status.svelte'
 
@@ -22,6 +22,8 @@
   import TradeIncoming from './screens/TradeIncoming.svelte'
   import GiftSend from './screens/GiftSend.svelte'
   import GiftIncoming from './screens/GiftIncoming.svelte'
+  import Receive from './screens/Receive.svelte'
+  import Send from './screens/Send.svelte'
   import BinderView from './screens/BinderView.svelte'
   import Invites from './screens/Invites.svelte'
   import Task from './screens/Task.svelte'
@@ -70,6 +72,11 @@
         return { n: 'giftin', p: s[1] }
       case 'gift':
         return { n: 'gift' }
+      case 'receive':
+        return { n: 'receive' }
+      // /send/<toad address>: what the Receive screen's QR opens
+      case 'send':
+        return { n: 'send', p: s[1] }
       case 'invites':
         return { n: 'invites' }
       case 'task':
@@ -121,18 +128,26 @@
     refresh().finally(() => {
       ready = true
       // once per start: catches what an earlier session lost track of
-      resync(true)
+      resync(true).then(inbox)
     })
     // a phone in the pocket asks nothing: every read goes through the relayer's share of a free RPC plan
-    const t = setInterval(() => document.hidden || refresh(), 15_000)
+    const t = setInterval(() => document.hidden || (refresh(), inbox()), 15_000)
     // back from the pocket: fresh numbers right away
-    const back = () => document.hidden || refresh()
+    const back = () => document.hidden || (refresh(), inbox())
     document.addEventListener('visibilitychange', back)
     return () => {
       clearInterval(t)
       document.removeEventListener('visibilitychange', back)
     }
   })
+
+  /** what was sent to our toad address. Not while a rebuild reads the same messages */
+  async function inbox() {
+    if (S.scan || S.demo || !S.member || S.member.tier === 'none') return
+    const got = await checkInbox()
+    if (got.flies > 0n) toast(`+${fmtFlies(got.flies)} 🪰 sent to your toad address`)
+    for (const id of got.cards) toast(`${cardOf(id).name} #${id} was sent to you`)
+  }
 
   // maker side: someone may fill one of our offers while we look at anything
   $effect(() => {
@@ -218,6 +233,10 @@
             {#key R.path}<GiftSend />{/key}
           {:else if route.n === 'giftin'}
             <GiftIncoming payload={route.p ?? ''} />
+          {:else if route.n === 'receive'}
+            <Receive />
+          {:else if route.n === 'send'}
+            <Send />
           {:else if route.n === 'binder'}
             <BinderView payload={route.p ?? ''} />
           {:else if route.n === 'invites'}

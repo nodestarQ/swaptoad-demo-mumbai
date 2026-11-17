@@ -14,7 +14,11 @@ import {
   gachaAbi,
   warptoadAbi,
   httpFeed,
+  httpInbox,
+  httpRegistry,
   httpShop,
+  parseAddress,
+  type Bundle,
   httpSubmitter,
   newMnemonic,
   newWalletState,
@@ -29,6 +33,7 @@ import {
 import type { BatchStatus, Deployment, InviteCode, InviteTier, MarketListing, NoteTable, RebuildProgress } from '@swaptoad/sdk'
 import { noteError } from './bugs'
 import type { Prover } from '@swaptoad/sdk'
+import { workerOpener } from './opener'
 
 // which chain this build talks to: VITE_DEPLOYMENT=sepolia at build time picks sdk/src/deployments/sepolia.json
 const DEPLOYMENTS = import.meta.glob<Deployment>('../../../sdk/src/deployments/*.json', { eager: true, import: 'default' })
@@ -98,6 +103,9 @@ const shop = httpShop(`${location.origin}/relay`)
 // the relayer's per block feed: tree, spent notes, stats and our membership without one chain call per phone.
 // When it fails the wallet reads the chain itself for a while
 const feed = httpFeed(`${location.origin}/relay`)
+// the toad address inbox: every message, tried on this phone. And the registry of everyone's address keys
+const inbox = httpInbox(`${location.origin}/relay`)
+const registry = httpRegistry(`${location.origin}/relay`)
 
 let prover: Promise<Prover> | null = null
 let bb: { lastMs: number } | null = null
@@ -120,6 +128,8 @@ function attach(state: WalletState) {
     submitter,
     shop,
     feed,
+    inbox,
+    openMessages: workerOpener,
     prover: getProver,
     state,
     onChange: (s) => {
@@ -298,7 +308,8 @@ export async function resync(quiet = false): Promise<void> {
 }
 
 const SCAN_STEP: Record<RebuildProgress['phase'], { label: string; from: number; to: number }> = {
-  roots: { label: 'Finding your flies', from: 0.05, to: 0.2 },
+  inbox: { label: 'Opening messages to your toad address', from: 0.05, to: 0.1 },
+  roots: { label: 'Finding your flies', from: 0.1, to: 0.2 },
   follow: { label: 'Following your packs and trades', from: 0.2, to: 0.85 },
   leftovers: { label: 'Looking for gifts you opened', from: 0.85, to: 1 },
 }
@@ -345,6 +356,73 @@ export async function checkFills(): Promise<Checked> {
   } catch (e) {
     console.warn('fill check failed', e)
     return { swaps: [], flies: 0n, gifts: [] }
+  }
+}
+
+// ---------- the toad address, see sdk/src/address.ts ----------
+
+export const toadAddress = (): string => wallet().toadAddress()
+
+let registered = false
+/** puts our address keys up in the registry, once per app start. The Receive screen calls it */
+export async function registerAddress(): Promise<void> {
+  if (registered || !W) return
+  await registry.register(W.toadBundle())
+  registered = true
+}
+
+/** a typed or scanned toad address, or a link to one: the address, or null */
+export function addressFrom(text: string): string | null {
+  const t = text.trim()
+  const m = /toad1[0-9a-z]+/i.exec(t)
+  if (!m) return null
+  try {
+    parseAddress(m[0])
+    return m[0].toLowerCase()
+  } catch {
+    return null
+  }
+}
+
+/** the keys behind an address, from the registry. Every bundle comes down and gets matched here */
+export async function lookupAddress(address: string): Promise<Bundle | null> {
+  return registry.lookup(address)
+}
+
+/** sends Flies to a toad address: one proof, the recipient does nothing */
+export async function sendToAddress(to: Bundle, amount: bigint): Promise<boolean> {
+  const done = await run(
+    'Sending',
+    'one proof, then it shows up on their phone',
+    async () => {
+      await wallet().sendFlies(to, amount)
+      return true
+    },
+    true,
+  )
+  return done === true
+}
+
+let inboxBusy = false
+/** what came in at our toad address since the last look. Quiet: errors only go to the console */
+export async function checkInbox(): Promise<{ flies: bigint; cards: number[] }> {
+  const none = { flies: 0n, cards: [] as number[] }
+  if (!W || inboxBusy) return none
+  inboxBusy = true
+  try {
+    const got = await W.refreshInbox()
+    let flies = 0n
+    const cards: number[] = []
+    for (const r of got) {
+      if ('tokenId' in r) cards.push(r.tokenId)
+      else flies += BigInt(r.amount)
+    }
+    return { flies, cards }
+  } catch (e) {
+    console.warn('inbox check failed', e)
+    return none
+  } finally {
+    inboxBusy = false
   }
 }
 
@@ -595,6 +673,8 @@ const REASONS: Record<string, string> = {
   WithdrawClosed: 'Withdrawals open after the event ends.',
   NullifierAlreadySpent: 'That card already moved.',
   NotAdmin: 'Staff only.',
+  // a phone with the app from before an update, against a shop or an offer from after it
+  'offer signature does not check out': 'This offer comes from a newer app. Reload the page and try again.',
 }
 
 export function humanize(e: unknown): string {

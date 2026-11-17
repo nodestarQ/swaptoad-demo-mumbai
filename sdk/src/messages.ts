@@ -1,29 +1,23 @@
 /**
  * Message blobs. Every inserted commitment gets one, fakes too, so all of them must look alike.
  *
- * This demo never needs to read a message: claim notes are found through the Shielded event, both sides of a swap
- * build the notes they receive themselves, and restoring scans for derived candidates. So every blob here is
- * opaque bytes, the same length as upstream's ECIES blob (contracts/src/messages.ts) and with its version byte,
- * so the chain sees one shape.
+ * v2 (pq.ts) since shielded transfers: a real note for a recipient, or noise built exactly the same way. Most slots
+ * are noise: claim notes are found through the Shielded event, both sides of a swap build the notes they receive
+ * themselves, and restoring scans for derived candidates. Only transfers to a toad address (address.ts) carry notes.
  *
  * The maker's two fill messages are signed into the order through first_message_hash. They are derived from the
  * lock's shared secret, which the taker gets with the order, so the QR code doesn't have to carry them.
+ *
+ * v1 was random bytes the length of upstream's ECIES blob. It's kept for one thing: offers signed before v2 carry
+ * v1 maker messages in their signature, a fill of one has to send exactly those (see `offerMessageVersion`)
  */
-import { bytesToHex, concat, encodeAbiParameters, hexToBytes, keccak256, toHex, type Hex } from "viem";
+import { bytesToHex, concat, encodeAbiParameters, hexToBytes, keccak256, type Hex } from "viem";
 import { hashPublic, keccak31Byte } from "./hashing.ts";
+import { MESSAGE_VERSION, PLAINTEXT_SIZE, sealNoise, seededRng } from "./pq.ts";
 
-const VERSION = 1;
-const MAX_FIELD = (1n << 254n) - 1n;
-// mirrors upstream: header (version, tag, ephemeral key, iv) + padded JSON note + GCM tag
-const PLAINTEXT_SIZE = JSON.stringify({
-    ownerHash: toHex(MAX_FIELD),
-    sharedNonce: toHex(MAX_FIELD),
-    circuitCompSelector: toHex(MAX_FIELD),
-    circuitCompStorage: [toHex(MAX_FIELD), toHex(MAX_FIELD), toHex(MAX_FIELD)],
-    assetId: toHex(MAX_FIELD),
-    amount: toHex(MAX_FIELD),
-}).length;
-export const MESSAGE_SIZE = 1 + 32 + 33 + 12 + PLAINTEXT_SIZE + 16;
+export type MessageVersion = 1 | typeof MESSAGE_VERSION;
+
+const V1_SIZE = 1 + 32 + 33 + 12 + PLAINTEXT_SIZE + 16;
 
 function expand(seed: Hex, size: number): Uint8Array {
     const parts: Hex[] = [];
@@ -33,26 +27,29 @@ function expand(seed: Hex, size: number): Uint8Array {
     return concat(parts.map((p) => hexToBytes(p))).slice(0, size);
 }
 
-function withVersion(body: Uint8Array): Hex {
-    const out = new Uint8Array(MESSAGE_SIZE);
-    out[0] = VERSION;
-    out.set(body.slice(0, MESSAGE_SIZE - 1), 1);
+function v1(body: Uint8Array): Hex {
+    const out = new Uint8Array(V1_SIZE);
+    out[0] = 1;
+    out.set(body.slice(0, V1_SIZE - 1), 1);
     return bytesToHex(out);
 }
 
-export function randomMessage(): Hex {
-    return withVersion(crypto.getRandomValues(new Uint8Array(MESSAGE_SIZE - 1)));
+/** a slot nobody receives. v1 only next to v1 maker messages, so one tx never mixes the two lengths */
+export function randomMessage(version: MessageVersion = MESSAGE_VERSION): Hex {
+    if (version === 1) return v1(crypto.getRandomValues(new Uint8Array(V1_SIZE - 1)));
+    return sealNoise();
 }
 
 /** same bytes for maker and taker, from the lock's shared secret. Slot 0 maker change, slot 1 maker payment */
-export function makerMessage(sharedNullifierSecret: bigint, slot: 0 | 1): Hex {
+export function makerMessage(sharedNullifierSecret: bigint, slot: 0 | 1, version: MessageVersion = MESSAGE_VERSION): Hex {
     const seed = keccak256(
         encodeAbiParameters(
             [{ type: "string" }, { type: "uint256" }, { type: "uint256" }],
-            ["SWAPTOAD_MAKER_MESSAGE", sharedNullifierSecret, BigInt(slot)],
+            [version === 1 ? "SWAPTOAD_MAKER_MESSAGE" : "SWAPTOAD_MAKER_MESSAGE_V2", sharedNullifierSecret, BigInt(slot)],
         ),
     );
-    return withVersion(expand(seed, MESSAGE_SIZE - 1));
+    if (version === 1) return v1(expand(seed, V1_SIZE - 1));
+    return sealNoise(seededRng(seed));
 }
 
 /** mirror of `Warptoad.hashMessages` */

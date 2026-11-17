@@ -9,10 +9,11 @@
  *   nonces, lock secrets, order keys, invite codes: all indexed derivations, so a restore from the mnemonic can
  *                    find its notes again by recomputing candidates
  */
-import { encodeAbiParameters, keccak256, stringToBytes, toHex, type Hex } from "viem";
+import { concat, encodeAbiParameters, hexToBytes, keccak256, stringToBytes, toHex, type Hex } from "viem";
 import { english, generateMnemonic, mnemonicToAccount, privateKeyToAccount, type LocalAccount } from "viem/accounts";
 import { derivePublicKey } from "#eddsa";
 import { hashOwner, hashOwnerKeys, type PubKey } from "./hashing.ts";
+import { viewKeysFrom, type ViewKeys } from "./pq.ts";
 
 export type Keys = {
     mnemonic: string;
@@ -80,6 +81,15 @@ export function ownerKeysHash(keys: Keys, keyIndex: number): bigint {
 
 export function ownerHash(keys: Keys, keyIndex: number, gigaIndex: bigint): bigint {
     return hashOwner({ ownerKeysHash: ownerKeysHash(keys, keyIndex), gigaIndex });
+}
+
+/**
+ * the keys that open notes sent to our toad address (pq.ts, address.ts). Purpose "message", indexes 0-3: 128 bytes,
+ * the first 112 used. The same words give the same keys, so a restore reads its old messages again
+ */
+export function viewKeys(keys: Keys): ViewKeys {
+    const secret = concat([0, 1, 2, 3].map((i) => hexToBytes(deriveBytes32(keys, "message", i))));
+    return viewKeysFrom(secret);
 }
 
 /** the key that signs swaptoad orders on lock `lockIndex`, and its pubkey that goes in the lock's storage */

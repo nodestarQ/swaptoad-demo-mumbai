@@ -12,6 +12,8 @@
  *              our next few nonces, with the amounts the tx type implies: a pack takes 30, a merge is the sum, a lock
  *              keeps the asset. Only a price or a gift amount the user typed needs a search, coarse values first
  *   leftovers  nonces nothing explained (a gift link someone gave us) get a scan over all cards
+ *   received   notes sent to our toad address, and the change of our own sends: random nonces, nothing to derive.
+ *              The caller finds them by trying every message (inbox.ts) and hands them in, they are roots too
  *
  * Builders create notes in a fixed nonce order (see wallet.ts), the scan relies on it: buyPack takes the refund's
  * nonce, then the card's, then the change's; a lock takes its key k = l + 1 together with lock l.
@@ -34,11 +36,12 @@ export type NoteTable = {
     shielded: [string, string, string][];
 };
 
-export type RebuildProgress = { phase: "roots" | "follow" | "leftovers"; done: number; total: number };
+/** `inbox`: trying the messages for ones sent to our toad address, before the rest (wallet.ts) */
+export type RebuildProgress = { phase: "inbox" | "roots" | "follow" | "leftovers"; done: number; total: number };
 
 export type Rebuilt = {
-    cards: { note: CardNote; via: "pack" | "swap" | "refund" | "lock" | "gift"; spent: boolean }[];
-    flies: { note: FlyNote; via: "join" | "invite" | "refund" | "change" | "merge" | "swap" | "lock" | "gift"; spent: boolean }[];
+    cards: { note: CardNote; via: "pack" | "swap" | "refund" | "lock" | "gift" | "received"; spent: boolean }[];
+    flies: { note: FlyNote; via: "join" | "invite" | "refund" | "change" | "merge" | "swap" | "lock" | "gift" | "received"; spent: boolean }[];
     /** at least this, so new notes never reuse what the scan found */
     counters: { nonce: number; key: number; lock: number };
     /** nonces of pack refunds the shop hasn't sent yet: the pack's card is there, the 15 Flies before it aren't */
@@ -84,6 +87,8 @@ export async function rebuildNotes(p: {
     packPrice: bigint;
     packRefund: bigint;
     onProgress?: (p: RebuildProgress) => void;
+    /** from the messages, see inbox.ts. The change of our own sends is among them and comes back as "received" too */
+    received?: readonly { commitment: bigint; card?: CardNote; fly?: FlyNote }[];
 }): Promise<Rebuilt> {
     const { ctx, table, tree } = p;
     const { keys } = ctx;
@@ -194,6 +199,9 @@ export async function rebuildNotes(p: {
         }
     };
     await scanRoots(0, hi);
+    for (const r of p.received ?? []) {
+        if (leaves.has(r.commitment)) add({ commitment: r.commitment, card: r.card, fly: r.fly, via: "received", spent: false });
+    }
     roots.push(...found);
 
     // ---- follow: every tx that spent a note of ours, in chain order ----

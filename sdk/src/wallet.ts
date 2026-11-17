@@ -11,8 +11,11 @@ import { decodeGift, decodeInvite, decodeOffer, encodeGift, encodeInvite, encode
 import { anonymousPayload, marketPostMessage, type MarketPost } from "./market.ts";
 import { gachaAbi, staffFliesAbi, warptoadAbi } from "./generated/abis.ts";
 import { hashCommitment, hashNullifier } from "./hashing.ts";
-import { deriveBytes32, deriveField, keysFromMnemonic, newMnemonic, nullifierSecret, ownerHash, type Keys } from "./keys.ts";
+import { deriveBytes32, deriveField, keysFromMnemonic, newMnemonic, nullifierSecret, ownerHash, viewKeys, type Keys } from "./keys.ts";
 import { randomMessage } from "./messages.ts";
+import { bundleOf, addressOf, type Bundle } from "./address.ts";
+import { scanInbox, type InboxNote, type InboxSource, type MessageOpener } from "./inbox.ts";
+import type { ViewKeys } from "./pq.ts";
 import { FeedView, type FeedSnapshot, type FeedSource } from "./feed.ts";
 import { rebuildNotes, type NoteTable, type RebuildProgress } from "./rebuild.ts";
 import { hashNote, preCommitmentHashOf } from "./proving.ts";
@@ -27,6 +30,7 @@ import {
     buildLock,
     buildMerge,
     buildSend,
+    buildSendTo,
     buildWithdraw,
     isFly,
     lockToNote,
@@ -85,7 +89,7 @@ export type CardRecord = {
     nonce: string;
     lockIndex?: number;
     status: CardStatus;
-    via: "pack" | "swap" | "refund" | "lock" | "gift";
+    via: "pack" | "swap" | "refund" | "lock" | "gift" | "received";
     at: number;
 };
 
@@ -100,7 +104,7 @@ export type FlyRecord = {
     keyIndex: number;
     nonce: string;
     status: "pending" | "owned" | "spent";
-    via: "join" | "invite" | "refund" | "change" | "merge" | "swap" | "lock" | "gift";
+    via: "join" | "invite" | "refund" | "change" | "merge" | "swap" | "lock" | "gift" | "received";
     at: number;
     pre?: string;
     /** set when the note is a swaptoad lock: a bid */
@@ -159,6 +163,8 @@ export type WalletState = {
     expected?: Expected[];
     /** staff only: the tier each issued code was signed for, by index. Missing means tier 1, the old default */
     inviteTiers?: Record<number, InviteTier>;
+    /** the block the next inbox read starts at, decimal. Missing: the deploy block */
+    inbox?: { next: string };
 };
 
 export type MemberInfo = {
@@ -276,6 +282,10 @@ export class SwaptoadWallet {
     private seenBlock = 0n;
     private feedMinBlock: (() => Promise<bigint>) | null;
     private joinedAt: number | null = null;
+    private inbox: InboxSource | null;
+    private opener: MessageOpener | undefined;
+    private viewCache: ViewKeys | null = null;
+    private bundleCache: Bundle | null = null;
     /** how reads went, for tests and for the curious: from the feed, or straight from the chain */
     readonly reads = { feed: 0, chain: 0, feedErrors: 0, lastFeedError: "" };
 
@@ -295,6 +305,10 @@ export class SwaptoadWallet {
          * that checks someone else's right away needs the feed to have caught up first
          */
         feedMinBlock?: () => Promise<bigint>;
+        /** where `Message` logs come from for the toad address inbox (inbox.ts). Without one there's no inbox */
+        inbox?: InboxSource;
+        /** where the inbox's trial decryption runs, a worker in the app. Default: on this thread */
+        openMessages?: MessageOpener;
     }) {
         this.deployment = p.deployment;
         this.client = p.client;
@@ -317,6 +331,8 @@ export class SwaptoadWallet {
         this.trees = new Trees(p.deployment.contracts.warptoad, p.client);
         this.feed = p.feed ? new FeedView(p.feed, this.keys.account.address) : null;
         this.feedMinBlock = p.feedMinBlock ?? null;
+        this.inbox = p.inbox ?? null;
+        this.opener = p.openMessages;
     }
 
     /** the feed's state, or null: no feed, or it failed a moment ago. The caller then reads the chain */
@@ -646,6 +662,30 @@ export class SwaptoadWallet {
      */
     async rebuild(table: NoteTable, onProgress?: (p: RebuildProgress) => void): Promise<{ cards: number; flies: number; added: number }> {
         const [tree, prices] = await Promise.all([this.tree(), this.getPrices()]);
+        // with an inbox: every message since the deploy, what was sent to us and the change of our own sends
+        let received: InboxNote[] = [];
+        let inboxNext: bigint | null = null;
+        if (this.inbox) {
+            let from = BigInt(this.deployment.deployBlock);
+            let complete = true;
+            for (;;) {
+                const { next, logs, more } = await this.inbox(from);
+                const page = await scanInbox({
+                    logs,
+                    view: this.view,
+                    ctx: this.ctx,
+                    book: this.book,
+                    open: this.opener,
+                    // the pages' sizes aren't known up front: progress within this page
+                    onProgress: (done, total) => onProgress?.({ phase: "inbox", done, total }),
+                });
+                received.push(...page);
+                if (complete && page.every((r) => tree.indexOf(r.commitment) >= 0)) inboxNext = next;
+                else complete = false;
+                if (!more) break;
+                from = next;
+            }
+        }
         const out = await rebuildNotes({
             ctx: this.ctx,
             totalSupply: this.deployment.totalSupply,
@@ -654,7 +694,9 @@ export class SwaptoadWallet {
             packPrice: prices.packPrice,
             packRefund: prices.packRefund,
             onProgress,
+            received,
         });
+        if (inboxNext !== null) this.state.inbox = { next: inboxNext.toString() };
         let added = 0;
         for (const c of out.cards) {
             const id = this.noteId(c.note);
@@ -768,6 +810,94 @@ export class SwaptoadWallet {
         return { ...this.ctx, prover, tree, timeStamps: gridTimeStamps(now) };
     }
 
+    // ---------- toad address ----------
+
+    /** the keys that open what's sent to us. Derived once, it takes a few ms */
+    private get view(): ViewKeys {
+        return (this.viewCache ??= viewKeys(this.keys));
+    }
+
+    /** what a sender needs, for the registry. The same on every phone with these words */
+    toadBundle(): Bundle {
+        return (this.bundleCache ??= bundleOf(this.keys));
+    }
+
+    /** "toad1…", ours. Reusable: hand it to anyone who wants to send us something */
+    toadAddress(): string {
+        return addressOf(this.toadBundle());
+    }
+
+    /**
+     * `amount` Flies to a toad address, one proof (plus merges if our Flies are spread out). It lands without them
+     * doing anything, their app finds it in the messages. `to` comes from the registry, checked against the address
+     * with `bundleFor`. Returns our change, null when it was everything
+     */
+    async sendFlies(to: Bundle, amount: bigint): Promise<FlyRecord | null> {
+        if (amount <= 0n) throw new Error("send at least something");
+        const pay = await this.noteWith(amount);
+        const ctx = await this.txContext();
+        const { tx, change } = await buildSendTo(ctx, {
+            notes: [toFlyNote(pay)],
+            to: { ownerKeysHash: to.ownerKeysHash, recipient: to },
+            amount,
+            changeKey: FLIES_KEY,
+            self: this.toadBundle(),
+        });
+        await this.shielded(tx, { flies: [[change, "change"]] });
+        this.setFlyStatus(pay.id, "spent");
+        return change.amount > 0n ? this.addFly(change, "change") : null;
+    }
+
+    /**
+     * what was sent to our toad address since the last look. Tries every new message, so the source learns nothing
+     * about which are ours. Returns what arrived
+     */
+    async refreshInbox(onProgress?: (done: number, total: number) => void): Promise<(CardRecord | FlyRecord)[]> {
+        if (!this.inbox) return [];
+        let from = BigInt(this.state.inbox?.next ?? this.deployment.deployBlock);
+        // the tree before the messages: the relayer's inbox is then at least as new as the tree, so a note whose leaf
+        // is in there shows up in this read already
+        const tree = await this.tree();
+        const out: (CardRecord | FlyRecord)[] = [];
+        for (;;) {
+            const { next, logs, more } = await this.inbox(from);
+            const found = await scanInbox({ logs, view: this.view, ctx: this.ctx, book: this.book, onProgress, open: this.opener });
+            const { added, missing } = await this.takeInbox(found, tree);
+            out.push(...added);
+            // a note the tree doesn't have yet (the feed is a block behind): read that stretch again next time
+            if (missing) break;
+            this.state.inbox = { next: next.toString() };
+            this.save();
+            if (!more) break;
+            from = next;
+        }
+        if (out.length) this.save();
+        return out;
+    }
+
+    private async takeInbox(found: InboxNote[], tree?: TreeLike): Promise<{ added: (CardRecord | FlyRecord)[]; missing: boolean }> {
+        const t = tree ?? (await this.tree());
+        const added: (CardRecord | FlyRecord)[] = [];
+        let missing = false;
+        for (const f of found) {
+            if (t.indexOf(f.commitment) < 0) {
+                missing = true;
+                continue;
+            }
+            const id = toHex(f.commitment);
+            if (f.fly) {
+                // our own change is among them, recorded already
+                if (this.fliesState.some((x) => x.id === id)) continue;
+                added.push(this.addFly(f.fly, "received"));
+            } else if (f.card) {
+                if (this.state.cards.some((x) => x.id === id)) continue;
+                added.push(this.addCard(f.card, "received"));
+            }
+        }
+        if (added.length) await this.dropSpent(t, new Set(added.map((r) => r.id)));
+        return { added: added.filter((r) => r.status === "owned"), missing };
+    }
+
     // ---------- gacha ----------
 
     /**
@@ -838,6 +968,12 @@ export class SwaptoadWallet {
     /** redeem an invite code (link or raw payload). Gives JOIN_FLIES, enough for the first pack */
     async join(invitePayload: string): Promise<FlyRecord> {
         const { code, tier, signature } = decodeInvite(invitePayload);
+        // nobody can have sent anything to a toad address before its wallet joined: the inbox starts here, instead
+        // of trying every message since the deploy. A restore from the 12 words never joins, it reads them all
+        if (!this.state.inbox) {
+            this.state.inbox = { next: (await this.client.getBlockNumber({ cacheTime: 0 })).toString() };
+            this.save();
+        }
         return this.gachaFlies("join", "join", (pre) => [code, tier, signature, pre, randomMessage()]);
     }
 
