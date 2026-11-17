@@ -12,18 +12,20 @@
  *   GET  /market    -> open market listings, POST /market a MarketPost, POST /market/peek { id }, see market.ts
  *   POST /batch     { codes } -> a batch link's status, GET /batch/<id>, POST /batch/<id>/take { holder } -> { payload },
  *                   POST /batch/<id>/close { signature }, see batch.ts
+ *   GET  /badges    -> { open }, POST /badges/claim BadgeClaim -> { tx }: a badge proof, paid in Flies, see badges.ts
  *   GET  /health                                 -> sponsor address and balance
  *   POST /rpc       JSON-RPC, read methods only  -> forwarded to RPC_URL, see rpc.ts
  *
  * The web dev server proxies /relay here, so phones on the LAN only ever talk to one https origin. In production
  * Caddy sends /relay/* and /rpc here (deploy/Caddyfile).
  *
- * Env: DEPLOYMENT (local|sepolia), RPC_URL, RPC_FALLBACKS, UPSTREAM_RPS, FALLBACK_RPS, RELAYER_KEY, PORT, LOG_CHUNK, LOG_CALLS, LOG_INDEX, TRUST_PROXY. Outside of local,
+ * Env: BADGE_KEY (a gacha admin's private key or words, pays badges through StaffFlies; local: the dev admin),
+ * DEPLOYMENT (local|sepolia), RPC_URL, RPC_FALLBACKS, UPSTREAM_RPS, FALLBACK_RPS, RELAYER_KEY, PORT, LOG_CHUNK, LOG_CALLS, LOG_INDEX, TRUST_PROXY. Outside of local,
  * RPC_URL and RELAYER_KEY are required: the hardhat dev key is public.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { formatEther, keccak256, toBytes, toHex, type Hex } from "viem";
-import { parseBig, stringifyBig, type ForwardRequest, type MarketPost, type PackRequest, type ShieldedTx } from "@swaptoad/sdk";
+import { BadgeProver, newWalletState, parseBig, stringifyBig, SwaptoadWallet, type ForwardRequest, type MarketPost, type PackRequest, type ShieldedTx } from "@swaptoad/sdk";
 import { BbProver } from "@swaptoad/sdk/prover";
 import { deployment as localDeployment, isLocal } from "./deployment.ts";
 import { clientIp, limiter } from "./limit.ts";
@@ -38,6 +40,7 @@ import { buildNoteTable } from "./notes.ts";
 import { Batches, batchStatePath, BatchRefused } from "./batch.ts";
 import { Inbox } from "./inbox.ts";
 import { Registry, RegistryRefused, registryStatePath } from "./registry.ts";
+import { BadgeDesk, BadgeRefused, badgeStatePath } from "./badges.ts";
 
 const PORT = Number(process.env.PORT ?? 8787);
 if (!isLocal && (!process.env.RPC_URL || !process.env.RELAYER_KEY)) {
@@ -91,12 +94,14 @@ const allow = limiter({
     // a phone registers once, but a booth's wifi puts many phones behind one IP. A script filling the registry gets
     // slowed down, REGISTRY_MAX caps it
     register: { perMinute: 30, burst: 20 },
+    // a claim is a proof check and a tx: a phone claims a handful in its life
+    badge: { perMinute: 6, burst: 4 },
     rpc: { perMinute: 1200, burst: 600 },
     // a phone asks every 5 s, a booth's wifi puts hundreds of phones behind one IP. The feed answers from memory,
     // this only stops a script from flooding it
     feed: { perMinute: 20_000, burst: 2_000 },
 });
-const RULE: Record<string, string> = { "/forward": "tx", "/shielded": "tx", "/shop/pack": "pack", "/market": "market", "/market/peek": "peek", "/registry": "register" };
+const RULE: Record<string, string> = { "/forward": "tx", "/shielded": "tx", "/shop/pack": "pack", "/market": "market", "/market/peek": "peek", "/registry": "register", "/badges/claim": "badge" };
 
 const relayer = createRelayer({ rpcUrl: RPC_URL, privateKey: KEY, deployment: localDeployment, onBlock: (b) => {
         readCache.sawBlock(b);
@@ -140,6 +145,32 @@ const spent: SpentCheck = index
 // the toad address inbox: every v2 message, settled from the index, the unsettled blocks from the feed
 const inbox = index ? new Inbox({ index, warptoad: localDeployment.contracts.warptoad, head: () => feed?.headLogs() ?? [] }) : undefined;
 const registry = new Registry(registryStatePath(shopStatePath(localDeployment), localDeployment));
+
+// badges: needs the feed (it knows which tree roots were real), StaffFlies and a staff key to pay with
+const BADGE_KEY = process.env.BADGE_KEY ?? (isLocal ? localDeployment.dev?.adminMnemonic : undefined);
+let badgeProver: Promise<BadgeProver> | null = null;
+const badgeStaff =
+    BADGE_KEY && localDeployment.contracts.staffFlies && feed
+        ? new SwaptoadWallet({
+              deployment: localDeployment,
+              client: relayer.client,
+              submitter: relayer,
+              prover: async () => {
+                  throw new Error("the badge desk proves nothing");
+              },
+              state: newWalletState(BADGE_KEY, { handle: "badges", avatar: "🏅" }),
+          })
+        : null;
+const badges =
+    badgeStaff && feed
+        ? new BadgeDesk({
+              deployment: localDeployment,
+              path: badgeStatePath(shopStatePath(localDeployment), localDeployment),
+              knownRoot: (root, size) => feed.knownRoot(root, size),
+              verifier: () => (badgeProver ??= BadgeProver.create()),
+              pay: (amount, pre, message) => badgeStaff.staffShieldFlies(amount, pre, message),
+          })
+        : null;
 const batches = new Batches({ deployment: localDeployment, client: relayer.client, path: batchStatePath(shopStatePath(localDeployment), localDeployment) });
 const market = new Market({ deployment: localDeployment, client: relayer.client, checker: shop.wallet, spent, path: marketStatePath(shopStatePath(localDeployment), localDeployment) });
 
@@ -305,6 +336,13 @@ createServer(async (req, res) => {
             res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" });
             return res.end(JSON.stringify(registry.answer(from)));
         }
+        if (req.method === "GET" && path === "/badges") return reply(res, 200, { open: !!badges });
+        if (req.method === "POST" && path === "/badges/claim") {
+            if (!badges) return reply(res, 503, { error: "Badges aren't open on this server." });
+            const { tx } = await badges.claim(JSON.parse(await raw(req)));
+            console.log(`badge    paid ${tx}`);
+            return reply(res, 200, { tx });
+        }
         if (req.method === "POST" && path === "/registry") return reply(res, 200, registry.register((await body<{ bundle: unknown }>(req)).bundle));
         if (req.method === "GET" && path === "/market") return reply(res, 200, { listings: await market.list() });
         if (req.method === "POST" && path === "/market") return reply(res, 200, await market.post(await body<MarketPost>(req)));
@@ -341,6 +379,7 @@ createServer(async (req, res) => {
     } catch (e) {
         if (e instanceof BatchRefused) return reply(res, e.status, { error: e.message });
         if (e instanceof RegistryRefused) return reply(res, 400, { error: e.message });
+        if (e instanceof BadgeRefused) return reply(res, e.status, { error: e.message });
         const error = reasonOf(e);
         // the tx may be out there: the app keeps what it prepared, see MaybeSent
         if (e instanceof MaybeSent) {
@@ -359,5 +398,6 @@ createServer(async (req, res) => {
     console.log(`market   ${market.size} listed`);
     console.log(`batches  ${batches.size} open`);
     console.log(`registry ${registry.size} toad addresses`);
+    console.log(badges ? `badges   open, ${badges.size} paid, staff ${badgeStaff!.keys.account.address}` : "badges   closed: no BADGE_KEY, StaffFlies or feed");
     console.log(feed ? `feed     on, the relayer's clock: a block check every ${Number(process.env.HEAD_MS ?? 12_000) / 1000} s while phones watch, every ${Number(process.env.IDLE_MS ?? 60_000) / 1000} s otherwise` : "feed     off: the log index is off");
 });

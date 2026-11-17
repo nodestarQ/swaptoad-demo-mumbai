@@ -6,7 +6,8 @@
  *
  * Invite codes are EIP-712 signatures too, but nothing gets submitted until someone redeems one.
  */
-import { createPublicClient, http, type Address, type Hex, type LocalAccount, type PublicClient } from "viem";
+import { createPublicClient, http, type Address, type Hash, type Hex, type LocalAccount, type PublicClient } from "viem";
+import type { BadgeClaim } from "./badges.ts";
 import { forwarderAbi } from "./generated/abis.ts";
 import type { ShieldedTx } from "./txs.ts";
 import type { InviteTier } from "./codec.ts";
@@ -150,6 +151,30 @@ export function httpShop(baseUrl: string): Shop {
             const json = (await res.json().catch(() => ({}))) as { payload?: string; error?: string };
             if (!res.ok || !json.payload) throw new Error(json.error ?? `shop said ${res.status}`);
             return { payload: json.payload };
+        },
+    };
+}
+
+/** the relayer's badge desk: checks a badge proof and pays its Flies (badges.ts) */
+export type BadgeDesk = {
+    claim(c: BadgeClaim): Promise<{ tx: Hash }>;
+};
+
+/** a badge the relayer already paid for this wallet: the claim stops, nothing to retry */
+export class BadgeTaken extends Error {}
+
+export function httpBadges(baseUrl: string): BadgeDesk {
+    return {
+        async claim(c) {
+            const res = await fetch(`${baseUrl}/badges/claim`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify(c),
+            });
+            const json = (await res.json().catch(() => ({}))) as { tx?: Hash; error?: string };
+            if (res.status === 409) throw new BadgeTaken(json.error ?? "already claimed");
+            if (!res.ok || !json.tx) throw new Error(json.error ?? `the badge desk said ${res.status}`);
+            return { tx: json.tx };
         },
     };
 }

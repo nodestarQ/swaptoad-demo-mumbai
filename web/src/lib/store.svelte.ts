@@ -14,8 +14,13 @@ import {
   gachaAbi,
   warptoadAbi,
   httpFeed,
+  badgeById,
+  liveBadges,
+  badgeProgress,
+  httpBadges,
   httpInbox,
   httpRegistry,
+  type BadgeDef,
   httpShop,
   parseAddress,
   type Bundle,
@@ -106,6 +111,7 @@ const feed = httpFeed(`${location.origin}/relay`)
 // the toad address inbox: every message, tried on this phone. And the registry of everyone's address keys
 const inbox = httpInbox(`${location.origin}/relay`)
 const registry = httpRegistry(`${location.origin}/relay`)
+const badgeDesk = httpBadges(`${location.origin}/relay`)
 
 let prover: Promise<Prover> | null = null
 let bb: { lastMs: number } | null = null
@@ -130,6 +136,7 @@ function attach(state: WalletState) {
     feed,
     inbox,
     openMessages: workerOpener,
+    badges: badgeDesk,
     prover: getProver,
     state,
     onChange: (s) => {
@@ -415,6 +422,34 @@ export async function sendCardToAddress(to: Bundle, cardId: string): Promise<boo
     true,
   )
   return done === true
+}
+
+export type BadgeRow = { badge: BadgeDef; have: number; need: number; claimed: boolean }
+
+/** every badge, how far along and whether it's paid. From the wallet's records, the demo binder too */
+export function badgeRows(): BadgeRow[] {
+  const w = S.wallet
+  if (!w) return []
+  const held = w.cards.filter((c) => c.status !== 'pending').map((c) => c.tokenId)
+  return liveBadges().map((badge) => ({ badge, ...badgeProgress(badge, held, deployment.totalSupply), claimed: !!w.badges?.[badge.id] }))
+}
+
+/** Flies from every badge this wallet got paid for, past weeks too */
+export function badgeFliesEarned(): number {
+  return Object.keys(S.wallet?.badges ?? {}).reduce((n, id) => n + (badgeById(Number(id))?.flies ?? 0), 0)
+}
+
+/** done but not paid yet */
+export const badgesReady = () => badgeRows().filter((r) => !r.claimed && r.have >= r.need).length
+
+/** one proof on this phone, the relayer pays the badge's Flies. True when it worked */
+export async function claimBadge(id: number): Promise<boolean> {
+  const row = badgeRows().find((r) => r.badge.id === id)
+  if (!row) return false
+  const done = await run('Earning your badge', "one proof, the server won't learn which cards", () => wallet().claimBadge(id), true)
+  if (!done) return false
+  toast(`${row.badge.emoji} ${row.badge.name}! +${row.badge.flies} 🪰`)
+  return true
 }
 
 let inboxBusy = false

@@ -76,6 +76,8 @@ export class Feed {
     private waiters: { min: bigint; done: () => void }[] = [];
     /** the last error, for the startup line and the logs */
     lastError: string | null = null;
+    /** tree sizes and their roots, the newest ROOTS_KEPT, for proofs made against a tree a phone synced a while ago */
+    private roots = new Map<number, bigint>();
     /** when a phone last asked, see touch */
     private asked = 0;
     /** the newest header the head loop saw, so update(n) doesn't fetch it again */
@@ -109,6 +111,11 @@ export class Feed {
 
     get block(): bigint {
         return this.state?.block ?? -1n;
+    }
+
+    /** did the tree have this root at this size? Badge proofs (badges.ts) name the tree they were made against */
+    knownRoot(root: bigint, size: number): boolean {
+        return this.roots.get(size) === root;
     }
 
     /** the logs of the unsettled blocks, refetched every block. For the inbox (inbox.ts) */
@@ -236,6 +243,8 @@ export class Feed {
             const grew = old.length <= leaves.length && (old.length === 0 || BigInt(old[old.length - 1]) === leaves[old.length - 1]);
             hex = grew ? [...old, ...leaves.slice(old.length).map(hexOf)] : leaves.map(hexOf);
             root = hexOf(t.size === 0 ? 0n : (t.root as bigint));
+            this.roots.set(hex.length, BigInt(root));
+            if (this.roots.size > ROOTS_KEPT) this.roots.delete(this.roots.keys().next().value!);
         }
 
         // globals: read again when a gacha log after the last read may have changed them
@@ -396,6 +405,9 @@ export class Feed {
 }
 
 export class FeedNotReady extends Error {}
+
+/** about a day of blocks with a Warptoad tx in each */
+const ROOTS_KEPT = 7_000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const hexOf = (n: bigint) => `0x${n.toString(16)}`;

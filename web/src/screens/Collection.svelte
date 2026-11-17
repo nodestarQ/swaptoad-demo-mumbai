@@ -4,7 +4,7 @@
   import Card from '../components/Card.svelte'
   import FlyCoin from '../components/FlyCoin.svelte'
   import { go } from '../lib/router.svelte'
-  import { FLIES, PACK_WEI, S, fliesPending, fliesSpendable, fmtFlies, isLocked, owned, packsLeft, rebuildWallet } from '../lib/store.svelte'
+  import { FLIES, PACK_WEI, S, badgeRows, badgesReady, fliesPending, fliesSpendable, fmtFlies, isLocked, owned, packsLeft, rebuildWallet } from '../lib/store.svelte'
   import { RARITY, cardOf, type Rarity } from '../lib/pool'
 
   const cards = $derived(owned())
@@ -22,6 +22,8 @@
   // the progress bar shows how far it is
   const syncing = $derived(!!S.scan)
   const sync = () => rebuildWallet()
+  const badges = $derived(badgeRows())
+  const ready = $derived(badgesReady())
   const counts = $derived.by(() => {
     const out: Record<Rarity, number> = { common: 0, uncommon: 0, rare: 0, epic: 0 }
     for (const c of cards) out[cardOf(c.tokenId).rarity]++
@@ -46,6 +48,10 @@
     </div>
     <div class="tools">
       <button class="btn btn-sm" onclick={() => go('/gallery')}>📖 all cards</button>
+      <!-- the loop: collect, prove, get flies -->
+      <button class="btn btn-sm badges" class:hot={ready > 0} onclick={() => go('/badges')}>
+        🏅 {badges.filter((b) => b.claimed).length}/{badges.length}{#if ready > 0}<i class="bub">{ready}</i>{/if}
+      </button>
       <!-- a card that already moved, or one that's missing: the binder checks itself against the chain -->
       <button class="btn btn-sm sync" class:spin={syncing} onclick={sync} disabled={syncing} aria-label="Resync with the chain">
         <Icon n="refresh" size={18} />
@@ -170,9 +176,35 @@
   }
   .tools {
     display: flex;
-    justify-content: space-between;
+    gap: 0.5rem;
     align-items: center;
     margin-top: 0.8rem;
+  }
+  .tools .sync {
+    margin-left: auto;
+  }
+  .badges {
+    position: relative;
+  }
+  .badges.hot {
+    background: var(--color-toad-lite);
+  }
+  .badges .bub {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 800;
+    color: #fff;
+    background: var(--color-pink);
+    border: 2px solid var(--ink);
+    border-radius: 999px;
   }
   /* icon only, a rounded box like the panels, not a circle */
   .sync {

@@ -23,6 +23,7 @@
   import GiftSend from './screens/GiftSend.svelte'
   import GiftIncoming from './screens/GiftIncoming.svelte'
   import Receive from './screens/Receive.svelte'
+  import Badges from './screens/Badges.svelte'
   import Send from './screens/Send.svelte'
   import BinderView from './screens/BinderView.svelte'
   import Invites from './screens/Invites.svelte'
@@ -74,6 +75,8 @@
         return { n: 'gift' }
       case 'receive':
         return { n: 'receive' }
+      case 'badges':
+        return { n: 'badges' }
       // /send/<toad address>: what the Receive screen's QR opens
       case 'send':
         return { n: 'send', p: s[1] }
@@ -233,6 +236,8 @@
             {#key R.path}<GiftSend />{/key}
           {:else if route.n === 'giftin'}
             <GiftIncoming payload={route.p ?? ''} />
+          {:else if route.n === 'badges'}
+            <Badges />
           {:else if route.n === 'receive'}
             <Receive />
           {:else if route.n === 'send'}

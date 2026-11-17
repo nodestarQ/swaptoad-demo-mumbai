@@ -39,6 +39,10 @@
     "#circuit": {
       "node": "./src/circuit.node.ts",
       "default": "./src/circuit.browser.ts"
+    },
+    "#badges": {
+      "node": "./src/badges.node.ts",
+      "default": "./src/badges.browser.ts"
     }
   }
 }

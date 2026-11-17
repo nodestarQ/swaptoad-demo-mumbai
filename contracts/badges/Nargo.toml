@@ -1,0 +1,8 @@
+[package]
+name = "swaptoad_badges"
+type = "bin"
+
+[dependencies]
+# the same versions as ../circuits, so the hashes and signatures match it
+eddsa = { tag = "master", git = "https://github.com/noir-lang/eddsa" }
+poseidon = { tag = "v0.3.0", git = "https://github.com/noir-lang/poseidon" }

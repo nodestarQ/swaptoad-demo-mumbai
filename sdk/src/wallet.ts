@@ -4,16 +4,18 @@
  * State is the source of truth for which notes are ours, the chain only confirms. Counters are persisted before
  * every tx so a derived nonce is never used twice, even if the app dies mid-flight.
  */
-import { decodeEventLog, encodeFunctionData, toHex, type Address, type Hash, type Hex, type PublicClient } from "viem";
+import { decodeEventLog, encodeFunctionData, parseEther, toHex, type Address, type Hash, type Hex, type PublicClient } from "viem";
 import { Trees } from "@warptoad/skinny-fat-imt-js";
 import { AssetBook, fliesAssetId, type AssetContext } from "./assets.ts";
 import { decodeGift, decodeInvite, decodeOffer, encodeGift, encodeInvite, encodeOffer, type Binder, type Gift, type InviteTier } from "./codec.ts";
 import { anonymousPayload, marketPostMessage, type MarketPost } from "./market.ts";
 import { gachaAbi, staffFliesAbi, warptoadAbi } from "./generated/abis.ts";
 import { hashCommitment, hashNullifier } from "./hashing.ts";
+import { BadgeProver, badgeById, badgeInputs, badgeNullifier, badgeProgress, badgeSet, heldNoteOf, liveBadges, pickNotes, type BadgeDef, type HeldNote } from "./badges.ts";
+import { sealNote } from "./pq.ts";
 import { deriveBytes32, deriveField, keysFromMnemonic, newMnemonic, nullifierSecret, ownerHash, viewKeys, type Keys } from "./keys.ts";
 import { randomMessage } from "./messages.ts";
-import { bundleOf, addressOf, type Bundle } from "./address.ts";
+import { bundleOf, addressOf, RECEIVE_KEY, type Bundle } from "./address.ts";
 import { scanInbox, type InboxNote, type InboxSource, type MessageOpener } from "./inbox.ts";
 import type { ViewKeys } from "./pq.ts";
 import { FeedView, type FeedSnapshot, type FeedSource } from "./feed.ts";
@@ -21,7 +23,7 @@ import { rebuildNotes, type NoteTable, type RebuildProgress } from "./rebuild.ts
 import { hashNote, preCommitmentHashOf } from "./proving.ts";
 import { encodeAnswers, type Answer } from "./survey.ts";
 import { batchCloseMessage } from "./batch.ts";
-import { MaybeSent, packRequestMessage, signForwardRequest, signInviteCode, type Shop, type Submitter } from "./relay.ts";
+import { BadgeTaken, MaybeSent, packRequestMessage, signForwardRequest, signInviteCode, type BadgeDesk, type Shop, type Submitter } from "./relay.ts";
 import {
     buildCancel,
     buildFill,
@@ -43,6 +45,7 @@ import {
     gridTimeStamps,
     makerReceives,
     nullifierOf,
+    randomField,
     signOffer,
     type CardNote,
     type FlyNote,
@@ -105,7 +108,7 @@ export type FlyRecord = {
     keyIndex: number;
     nonce: string;
     status: "pending" | "owned" | "spent";
-    via: "join" | "invite" | "refund" | "change" | "merge" | "swap" | "lock" | "gift" | "received";
+    via: "join" | "invite" | "refund" | "change" | "merge" | "swap" | "lock" | "gift" | "received" | "badge";
     at: number;
     pre?: string;
     /** set when the note is a swaptoad lock: a bid */
@@ -166,6 +169,8 @@ export type WalletState = {
     inviteTiers?: Record<number, InviteTier>;
     /** the block the next inbox read starts at, decimal. Missing: the deploy block */
     inbox?: { next: string };
+    /** badges this wallet got paid for, by badge id */
+    badges?: Record<string, { at: number; tx?: Hash }>;
 };
 
 export type MemberInfo = {
@@ -284,6 +289,7 @@ export class SwaptoadWallet {
     private feedMinBlock: (() => Promise<bigint>) | null;
     private joinedAt: number | null = null;
     private inbox: InboxSource | null;
+    private badgeDesk: BadgeDesk | null;
     private opener: MessageOpener | undefined;
     private viewCache: ViewKeys | null = null;
     private bundleCache: Bundle | null = null;
@@ -310,6 +316,8 @@ export class SwaptoadWallet {
         inbox?: InboxSource;
         /** where the inbox's trial decryption runs, a worker in the app. Default: on this thread */
         openMessages?: MessageOpener;
+        /** where badge claims go (badges.ts). Without one, badges show progress only */
+        badges?: BadgeDesk;
     }) {
         this.deployment = p.deployment;
         this.client = p.client;
@@ -334,6 +342,7 @@ export class SwaptoadWallet {
         this.feedMinBlock = p.feedMinBlock ?? null;
         this.inbox = p.inbox ?? null;
         this.opener = p.openMessages;
+        this.badgeDesk = p.badges ?? null;
     }
 
     /** the feed's state, or null: no feed, or it failed a moment ago. The caller then reads the chain */
@@ -1446,6 +1455,103 @@ export class SwaptoadWallet {
             { tokenId: 0, flies: amount },
             [],
         );
+    }
+
+    /**
+     * staff only, for the relayer's badge desk: `amount` fresh Flies into a note someone else made, `pre` its
+     * pre-commitment and `message` its sealed message. Waits for the receipt
+     */
+    async staffShieldFlies(amount: bigint, pre: bigint, message: Hex): Promise<Hash> {
+        const staffFlies = this.deployment.contracts.staffFlies;
+        if (!staffFlies) throw new Error("this deployment has no staff Flies yet (scripts/addStaffFlies.ts)");
+        const receipt = await this.forwardTo(staffFlies, encodeFunctionData({ abi: staffFliesAbi, functionName: "gift", args: [amount, pre, message] }));
+        return receipt.transactionHash;
+    }
+
+    // ---------- badges ----------
+
+    /** token ids of every card this wallet has had, spent ones too: a badge counts what we held */
+    private heldTokens(): number[] {
+        return this.state.cards.filter((c) => c.status !== "pending").map((c) => c.tokenId);
+    }
+
+    /** every badge, how far along and whether it's paid */
+    badges(): { badge: BadgeDef; have: number; need: number; claimed: boolean }[] {
+        const held = this.heldTokens();
+        return liveBadges().map((badge) => ({ badge, ...badgeProgress(badge, held, this.deployment.totalSupply), claimed: !!this.state.badges?.[badge.id] }));
+    }
+
+    /** our card notes the tree has, with what a badge proof needs about each */
+    private heldNotes(tree: TreeLike): HeldNote[] {
+        return this.state.cards
+            .filter((c) => c.status !== "pending")
+            .map((c) => heldNoteOf(this.ctx, toCardNote(c), tree))
+            .filter((n): n is HeldNote => n !== null);
+    }
+
+    /**
+     * prove a badge and get its Flies: one proof on this phone, the relayer checks it and mints the Flies into a
+     * note of ours. They arrive like a send to our toad address. Returns the Flies record
+     */
+    async claimBadge(id: number, onStep?: (step: "proving" | "sending") => void): Promise<FlyRecord> {
+        const badge = badgeById(id);
+        if (!badge) throw new Error("no such badge");
+        if (badge.until !== undefined && Date.now() > badge.until) throw new Error("that week is over, there's a new one");
+        if (!this.badgeDesk) throw new Error("no badge desk here");
+        if (this.state.badges?.[id]) throw new Error("you got that one already");
+        const tree = await this.tree();
+        const set = badgeSet(this.ctx, this.deployment.totalSupply, badge);
+        const notes = pickNotes(set, badge, this.heldNotes(tree));
+        if (!notes) throw new Error(`not yet: ${badge.goal.toLowerCase()}`);
+
+        // the Flies note, ours on the receive key, and its message so a restore finds it in the inbox
+        const fly: FlyNote = { amount: parseEther(String(badge.flies)), keyIndex: RECEIVE_KEY, sharedNonce: randomField() };
+        const note = flyToNote(this.ctx, fly);
+        const recipient = preCommitmentHashOf(note);
+        const message = sealNote(note, this.toadBundle());
+
+        onStep?.("proving");
+        const prover = await BadgeProver.create();
+        let proof: Hex;
+        try {
+            proof = await prover.prove(
+                badgeInputs({
+                    root: tree.root,
+                    size: tree.size,
+                    gigaIndex: this.ctx.gigaIndex,
+                    badge,
+                    set,
+                    recipient,
+                    spendKey: this.keys.spendKey,
+                    spendPubKey: this.keys.spendPubKey,
+                    notes,
+                }),
+            );
+        } finally {
+            await prover.destroy();
+        }
+
+        onStep?.("sending");
+        try {
+            const { tx } = await this.badgeDesk.claim({
+                badge: id,
+                root: toHex(tree.root),
+                size: tree.size,
+                recipient: toHex(recipient),
+                nullifier: toHex(badgeNullifier(this.keys.spendPubKey, id)),
+                message,
+                proof,
+            });
+            this.state.badges = { ...this.state.badges, [id]: { at: Date.now(), tx } };
+        } catch (e) {
+            // paid before, from this words on another phone or before a restore
+            if (e instanceof BadgeTaken) {
+                this.state.badges = { ...this.state.badges, [id]: { at: Date.now() } };
+                this.save();
+            }
+            throw e;
+        }
+        return this.addFly(fly, "badge");
     }
 
     /** what's left of the staff's Flies budget, wei. null: no StaffFlies in this deployment */

@@ -3,7 +3,7 @@
   import Screen from '../components/Screen.svelte'
   import Icon from '../components/Icon.svelte'
   import { go } from '../lib/router.svelte'
-  import { FLIES, RULES, S, deployment, fliesSpendable, fmtFlies, forgetWallet, owned, rebuildWallet, wallet } from '../lib/store.svelte'
+  import { FLIES, RULES, S, badgeFliesEarned, badgeRows, deployment, fliesSpendable, fmtFlies, forgetWallet, owned, rebuildWallet, wallet } from '../lib/store.svelte'
   import { short, timeAgo } from '../lib/util'
 
   const m = $derived(S.member)
@@ -11,6 +11,8 @@
   const address = $derived(S.wallet ? wallet().address : '')
   const fromInvites = $derived((m?.invitesUsed ?? 0) * FLIES.invite)
   const packsOpened = $derived(S.wallet?.cards.filter((c) => c.via === 'pack').length ?? 0)
+  const badges = $derived(badgeRows())
+  const badgeFlies = $derived(badgeFliesEarned())
   const cutoff = $derived(st?.cutoff ? new Date(st.cutoff * 1000) : null)
 
   let confirmReset = $state(false)
@@ -66,6 +68,10 @@
     <div class="rl hit">
       <i>⟲</i><span>a pack costs {FLIES.pack}, the shop sends back</span><b>{FLIES.refund} 🪰</b>
     </div>
+    <button class="rl link" class:hit={badgeFlies > 0} onclick={() => go('/badges')}>
+      <i>🏅</i><span>badges: collect cards and prove it, {badges.filter((b) => b.claimed).length} of {badges.length} so far</span>
+      <b>+{badgeFlies} 🪰</b>
+    </button>
     <div class="rl" class:hit={m?.surveyDone}>
       <i>3</i><span>the survey side quest</span><b>{RULES.surveyInvites} codes</b>
     </div>
@@ -234,6 +240,17 @@
     padding: 0.5rem 0;
     border-bottom: 2px dashed var(--color-paper-2);
     font-size: 0.86rem;
+  }
+  /* a row that goes somewhere: a button that looks like the others */
+  .rl.link {
+    width: 100%;
+    background: none;
+    border-top: 0;
+    border-left: 0;
+    border-right: 0;
+    text-align: left;
+    font: inherit;
+    color: inherit;
   }
   .rl:last-of-type {
     border-bottom: 0;

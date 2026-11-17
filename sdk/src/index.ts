@@ -1,5 +1,7 @@
 export * from "./assets.ts";
+export * from "./badges.ts";
 export * from "./batch.ts";
+export * from "./catalogue.ts";
 export * from "./codec.ts";
 export * from "./constants.ts";
 export * from "./feed.ts";
