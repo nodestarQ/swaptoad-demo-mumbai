@@ -126,6 +126,27 @@ describe("shielded transfers to a toad address", () => {
         assert.equal(alice.fliesBalance(), fly("29.5"));
     });
 
+    it("alice sends bob that card, bob finds it and sends it back", async () => {
+        const card = alice.owned()[0];
+        await alice.sendCard(await lookup(bob), card.id);
+        assert.equal(alice.owned().length, 0);
+        const logs = await relayer.client.getContractEvents({ address: deployment.contracts.warptoad, abi: warptoadAbi, eventName: "Message", fromBlock: "latest" });
+        assert.equal(logs.length, 4);
+        for (const l of logs) assert.equal((l.args.message!.length - 2) / 2, MESSAGE_SIZE);
+
+        const arrived = await bob.refreshInbox();
+        assert.equal(arrived.length, 1);
+        assert.equal((arrived[0] as CardRecord).tokenId, card.tokenId);
+        assert.equal(arrived[0].via, "received");
+        assert.deepEqual(await alice.refreshInbox(), [], "nothing for the sender");
+
+        await bob.sendCard(await lookup(alice), arrived[0].id);
+        assert.equal(bob.owned().length, 0);
+        const back = await alice.refreshInbox();
+        assert.equal((back[0] as CardRecord).tokenId, card.tokenId);
+        await assert.rejects(bob.sendCard(await lookup(alice), arrived[0].id), /isn't yours/);
+    });
+
     it("both restore from the 12 words alone and get everything back", async () => {
         const logs = await relayer.client.getLogs({ address: deployment.contracts.warptoad, fromBlock: BigInt(deployment.deployBlock) });
         const table = buildNoteTable(logs.map((l) => ({ topics: l.topics as string[], data: l.data, transactionHash: l.transactionHash! })));

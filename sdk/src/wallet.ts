@@ -31,6 +31,7 @@ import {
     buildMerge,
     buildSend,
     buildSendTo,
+    buildSendCardTo,
     buildWithdraw,
     isFly,
     lockToNote,
@@ -846,6 +847,18 @@ export class SwaptoadWallet {
         await this.shielded(tx, { flies: [[change, "change"]] });
         this.setFlyStatus(pay.id, "spent");
         return change.amount > 0n ? this.addFly(change, "change") : null;
+    }
+
+    /** a plain card to a toad address, one proof. Locked cards come off the table first */
+    async sendCard(to: Bundle, cardId: string): Promise<void> {
+        const card = this.state.cards.find((c) => c.id === cardId && c.status === "owned");
+        if (!card) throw new Error("that card isn't yours (anymore)");
+        if (card.lockIndex !== undefined) throw new Error("it's on offer, take it off the table first");
+        const ctx = await this.txContext();
+        await this.stillMine([card.id], ctx.tree);
+        const { tx } = await buildSendCardTo(ctx, { card: toCardNote(card), to: { ownerKeysHash: to.ownerKeysHash, recipient: to } });
+        await this.shielded(tx);
+        this.setStatus(card.id, "spent");
     }
 
     /**

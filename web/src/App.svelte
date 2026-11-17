@@ -113,7 +113,7 @@
     }
   }
 
-  const TAB = new Set(['collection', 'trade', 'market', 'invites', 'me', 'admin', 'acodes', 'apool', 'aevent', 'asurvey', 'aflies'])
+  const TAB = new Set(['collection', 'trade', 'send', 'market', 'invites', 'me', 'admin', 'acodes', 'apool', 'aevent', 'asurvey', 'aflies'])
   const ADMIN = new Set(['admin', 'acodes', 'apool', 'aevent', 'asurvey', 'aflies'])
   // reachable without being a member yet. `claim` is where joining happens
   const OPEN = new Set(['gate', 'join', 'batch', 'restore', 'claim'])

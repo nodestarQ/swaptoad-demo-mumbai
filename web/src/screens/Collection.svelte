@@ -64,9 +64,8 @@
       {#each giftFlies as g (g.id)}
         <button class="gl" onclick={() => go(`/gift?id=${g.id}`)}>🎁 {fmtFlies(BigInt(g.flies!))} waiting in a gift</button>
       {/each}
-      <button class="btn btn-sm act" onclick={() => go('/gift')} disabled={balance === 0n}>🎁 Gift flies</button>
       <div class="pair">
-        <button class="btn btn-sm" onclick={() => go('/send')} disabled={balance === 0n}>Send</button>
+        <button class="btn btn-sm" onclick={() => go('/send')}>Send</button>
         <button class="btn btn-sm" onclick={() => go('/receive')}>Receive</button>
       </div>
     </div>
@@ -232,8 +231,7 @@
     font-size: 0.8rem;
     white-space: nowrap;
   }
-  .box small + .act,
-  .gl + .act {
+  .box small + .act {
     margin-top: auto;
   }
   .pair {

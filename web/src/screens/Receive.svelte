@@ -7,8 +7,6 @@
   const address = toadAddress()
   // a phone camera opens the app's send screen with it
   const link = `${origin()}#/send/${address}`
-  // the address in groups of 4 after the prefix, easier to compare by eye
-  const groups = address.slice(5).match(/.{1,4}/g) ?? []
 
   let status = $state<'setting' | 'ready' | 'failed'>('setting')
   let copied = $state(false)
@@ -46,10 +44,10 @@
   }
 </script>
 
-<Screen showBack backTo="/collection" title="Receive">
+<Screen showBack backTo="/send" title="Receive">
   <div class="mid">
     <Qr text={link} size={240} />
-    <p class="addr mono" aria-label={address}><b>toad1</b>{#each groups as g}<span>{g}</span>{/each}</p>
+    <p class="addr mono">{address}</p>
     {#if status === 'setting'}
       <p class="sm">Setting up your address…</p>
     {:else if status === 'failed'}
@@ -77,11 +75,8 @@
     gap: 0.7rem;
     text-align: center;
   }
+  /* one piece, the way it copies: it only breaks where the line ends */
   .addr {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.15rem 0.45rem;
     max-width: 20rem;
     margin: 0;
     font-size: 0.95rem;

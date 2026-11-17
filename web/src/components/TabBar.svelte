@@ -19,6 +19,7 @@
       : [
           { p: '/collection', i: 'cards', l: 'Cards', n: 0 },
           { p: '/trade', i: 'swap', l: 'Trade', n: 0 },
+          { p: '/send', i: 'send', l: 'Send', n: 0 },
           { p: '/market', i: 'shop', l: 'Market', n: 0 },
           { p: '/invites', i: 'ticket', l: 'Invite', n: openCodes },
         ],

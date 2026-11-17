@@ -403,6 +403,20 @@ export async function sendToAddress(to: Bundle, amount: bigint): Promise<boolean
   return done === true
 }
 
+/** one of our plain cards to a toad address */
+export async function sendCardToAddress(to: Bundle, cardId: string): Promise<boolean> {
+  const done = await run(
+    'Sending',
+    'one proof, then it shows up on their phone',
+    async () => {
+      await wallet().sendCard(to, cardId)
+      return true
+    },
+    true,
+  )
+  return done === true
+}
+
 let inboxBusy = false
 /** what came in at our toad address since the last look. Quiet: errors only go to the console */
 export async function checkInbox(): Promise<{ flies: bigint; cards: number[] }> {

@@ -64,7 +64,7 @@
         {#if isLocked(c)}
           <button class="btn btn-lg" onclick={takeBack}><Icon n="x" size={18} /> Cancel listing</button>
         {:else}
-          <button class="btn btn-lg" onclick={() => go('/gift?card=' + c.id)}>🎁 Gift it</button>
+          <button class="btn btn-lg" onclick={() => go('/send?card=' + c.id)}><Icon n="send" size={18} /> Send it</button>
         {/if}
       </div>
       {#if isLocked(c)}

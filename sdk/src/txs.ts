@@ -694,6 +694,33 @@ export async function buildFliesLock(
     return { tx, lock, change };
 }
 
+/**
+ * a plain card to someone's toad address, like `buildSendTo` for Flies. Nothing comes back, so slots 2 to 4 are
+ * noise
+ */
+export async function buildSendCardTo(
+    ctx: TxContext,
+    p: { card: CardNote; to: { ownerKeysHash: bigint; recipient: Recipient } },
+): Promise<{ tx: ShieldedTx; sent: Note }> {
+    const { card } = p;
+    if (card.lockIndex !== undefined) throw new Error("take the card off the table first");
+    const sent: Note = {
+        ownerHash: hashOwner({ ownerKeysHash: p.to.ownerKeysHash, gigaIndex: ctx.gigaIndex }),
+        sharedNonce: randomField(),
+        assetId: assetIdOf(ctx, card.tokenId),
+        amount: 1n,
+    };
+    const tx = await proveTx(ctx, {
+        selector: JOIN_SPLIT_SELECTOR,
+        owner: { keyIndex: card.keyIndex },
+        spends: [{ note: cardToNote(ctx, card), token: { tokenId: card.tokenId }, secret: nullifierSecret(ctx.keys, card.keyIndex) }, ...fakes(3)],
+        recipients: [{ note: sent }, ...fakes(3)],
+        messages: [sealNote(sent, p.to.recipient), ...randomMessages(3)],
+        auth: noAuth(),
+    });
+    return { tx, sent };
+}
+
 /** a plain card into a note for someone else's pre-commitment. Gifts use it, see `giftCard` in wallet.ts */
 export async function buildGive(ctx: TxContext, p: { card: CardNote; to: bigint }): Promise<{ tx: ShieldedTx }> {
     const { card } = p;
