@@ -46,16 +46,16 @@ export type BadgeDef = {
 
 /** the badges. Ids are in the proofs and in the relayer's records, never reuse one */
 export const BADGES: BadgeDef[] = [
-    { id: 7, name: "First swap", goal: "Hold 2 different cards", emoji: "🔁", flies: 15, count: 2, step: 0, tag: () => 0 },
-    { id: 1, name: "Collector I", goal: "Hold 3 different cards", emoji: "🃏", flies: 5, count: 3, step: 0, tag: () => 0 },
-    { id: 2, name: "Collector II", goal: "Hold 6 different cards", emoji: "🗂️", flies: 5, count: 6, step: 0, tag: () => 0 },
-    { id: 3, name: "Collector III", goal: "Hold 10 different cards", emoji: "🏛️", flies: 5, count: 10, step: 0, tag: () => 0 },
-    { id: 4, name: "Rare find", goal: "Hold a Rare", emoji: "💎", flies: 5, count: 1, step: 0, tag: (c) => (c.rarity === "rare" ? 0 : null) },
-    { id: 5, name: "Epic find", goal: "Hold an Epic", emoji: "👑", flies: 5, count: 1, step: 0, tag: (c) => (c.rarity === "epic" ? 0 : null) },
+    { id: 7, name: "First swap", goal: "Collect 2 different cards", emoji: "🔁", flies: 15, count: 2, step: 0, tag: () => 0 },
+    { id: 1, name: "Collector I", goal: "Collect 3 different cards", emoji: "🃏", flies: 5, count: 3, step: 0, tag: () => 0 },
+    { id: 2, name: "Collector II", goal: "Collect 6 different cards", emoji: "🗂️", flies: 5, count: 6, step: 0, tag: () => 0 },
+    { id: 3, name: "Collector III", goal: "Collect 10 different cards", emoji: "🏛️", flies: 5, count: 10, step: 0, tag: () => 0 },
+    { id: 4, name: "Rare find", goal: "Get a Rare", emoji: "💎", flies: 5, count: 1, step: 0, tag: (c) => (c.rarity === "rare" ? 0 : null) },
+    { id: 5, name: "Epic find", goal: "Get an Epic", emoji: "👑", flies: 5, count: 1, step: 0, tag: (c) => (c.rarity === "epic" ? 0 : null) },
     {
         id: 6,
         name: "Full set",
-        goal: "Hold 3 variants of one design",
+        goal: "Collect 3 variants of one design",
         emoji: "🌈",
         flies: 5,
         count: 3,
@@ -79,7 +79,7 @@ export function weeklyBadge(week: number): BadgeDef {
     return {
         id: WEEKLY_BASE + week,
         name: "Toad of the week",
-        goal: `Hold a "${design.name}" card`,
+        goal: `Get a "${design.name}" card`,
         emoji: "📅",
         flies: 5,
         count: 1,

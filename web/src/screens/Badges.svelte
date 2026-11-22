@@ -74,7 +74,7 @@
   </div>
 
   <p class="fine">
-    Cards you held count even after you swapped or sent them, so every swap brings you closer. A full set is standard, foil and ultra foil of one
+    Every card that was ever in your binder counts, also the ones you swapped or sent away. Every swap brings you closer. A full set is standard, foil and ultra foil of one
     design, or foil, ultra foil and full art. A badge pays once per wallet. Claiming takes one proof, like opening a
     pack.
   </p>
