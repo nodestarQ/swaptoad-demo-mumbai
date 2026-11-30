@@ -3,7 +3,7 @@
    * The short tour, once per phone (see lib/intro.svelte.ts). Four steps, Skip on every one. The point is the
    * badges: they're how a player gets back to the next pack.
    */
-  import { weeklyBadge, weekOf } from '@swaptoad/sdk'
+  import { badgeById, weeklyBadge, weekOf } from '@swaptoad/sdk'
   import { go } from '../lib/router.svelte'
   import { FLIES } from '../lib/store.svelte'
   import { markIntroSeen } from '../lib/intro.svelte'
@@ -13,26 +13,29 @@
   // `Get a "Burner Wallet" card` -> Burner Wallet
   const weekly = /"(.+)"/.exec(week.goal)?.[1] ?? 'this week’s toad'
 
+  // First swap
+  const FIRST = badgeById(7)?.flies ?? 15
+
   const steps = [
     {
       art: ['🎴'],
-      title: 'Rip packs',
-      text: `A pack costs ${FLIES.pack}\u00a0🪰 and gives you one toad. The shop sends ${FLIES.refund}\u00a0🪰 back after.`,
+      title: 'rip packs',
+      text: `each pack costs ${FLIES.pack} flies and contains a random toad plus ${FLIES.refund} flies.`,
     },
     {
       art: ['🐸', '⇄', '🐸'],
-      title: 'Swap them',
-      text: 'Trade cards with anyone. The chain sees a swap happened, not who swapped what.',
+      title: 'swap toads',
+      text: 'trade toads with anyone you like and nobody watching the chain can tell who ended up with what.',
     },
     {
       art: ['🔁', '🃏', '💎', '🌈'],
-      title: 'Badges pay flies',
-      text: `Every card that was ever in your binder counts, also the ones you swapped away. Your first swap pays 15\u00a0🪰, that’s your next pack.`,
+      title: 'farm badges',
+      text: `every toad that’s ever been in your binder counts, even the ones you traded away. your first swap alone pays ${FIRST} flies, which is another pack.`,
     },
     {
       art: ['✨', '🐸', '✨'],
-      title: 'A new one every Monday',
-      text: `This week’s toad is “${weekly}”, get one for +${week.flies}\u00a0🪰. Your phone proves it with ZK, the server never sees your cards.`,
+      title: 'toad of the week',
+      text: `this week it’s ${weekly}, so grab one for ${week.flies} more flies. your phone does the proving, so the server never gets to see your binder.`,
     },
   ]
 
@@ -70,7 +73,7 @@
 
 <div class="veil a-pop" role="dialog" aria-modal="true" aria-labelledby="intro-title">
   <div class="card panel" onpointerdown={down} onpointerup={up} role="presentation">
-    <button class="skip" onclick={() => close()}>Skip</button>
+    <button class="skip" onclick={() => close()}>skip</button>
 
     {#key i}
       <div class="body a-pop">
@@ -90,10 +93,10 @@
 
     <div class="acts">
       {#if last}
-        <button class="btn btn-lg btn-go" bind:this={next} onclick={() => close('/badges')}>Show me the badges 🏅</button>
-        <button class="btn btn-ghost" onclick={() => close()}>Later</button>
+        <button class="btn btn-lg btn-go" bind:this={next} onclick={() => close('/badges')}>show me 🏅</button>
+        <button class="btn btn-ghost" onclick={() => close()}>later</button>
       {:else}
-        <button class="btn btn-lg btn-go" bind:this={next} onclick={() => step(1)}>Next</button>
+        <button class="btn btn-lg btn-go" bind:this={next} onclick={() => step(1)}>next</button>
       {/if}
     </div>
   </div>
