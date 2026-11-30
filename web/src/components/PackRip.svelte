@@ -146,6 +146,61 @@
     return () => clearTimeout(a)
   })
 
+  // ---- the swipe: a finger across the pack cuts it open, like tearing the top off a real booster. A tap still works
+
+  let box: HTMLDivElement | undefined = $state()
+  let packEl: HTMLButtonElement | undefined = $state()
+  /** the finger's last few points, in the box's pixels: the blade trail */
+  let trail = $state<{ x: number; y: number; t: number }[]>([])
+  /** the cut that opened it, drawn once on top */
+  let cut = $state<{ x1: number; y1: number; x2: number; y2: number } | null>(null)
+  let drag: { id: number; x0: number; y0: number; minX: number; maxX: number; from: { x: number; y: number } } | null = null
+  // the click that follows a swipe isn't a second tap
+  let swiped = false
+  const armed = $derived(stage === 'idle' && canOpen)
+  const TRAIL_MS = 160
+
+  function at(e: PointerEvent) {
+    const r = box!.getBoundingClientRect()
+    return { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() }
+  }
+  function sdown(e: PointerEvent) {
+    if (!armed || !box) return
+    const p = at(e)
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, minX: e.clientX, maxX: e.clientX, from: p }
+    trail = [p]
+  }
+  function smove(e: PointerEvent) {
+    if (!drag || e.pointerId !== drag.id) return
+    drag.minX = Math.min(drag.minX, e.clientX)
+    drag.maxX = Math.max(drag.maxX, e.clientX)
+    // sideways: this is a swipe, keep the finger even when it leaves the pack
+    if (Math.abs(e.clientX - drag.x0) > 10 && !box!.hasPointerCapture(e.pointerId)) box!.setPointerCapture(e.pointerId)
+    const p = at(e)
+    trail = [...trail.filter((q) => p.t - q.t < TRAIL_MS), p]
+  }
+  function sup(e: PointerEvent) {
+    if (!drag || e.pointerId !== drag.id) return
+    const d = drag
+    drag = null
+    const w = packEl?.getBoundingClientRect().width ?? 178
+    const span = d.maxX - d.minX
+    const dy = Math.abs(e.clientY - d.y0)
+    // most of the way across and more sideways than up or down
+    if (armed && span > w * 0.55 && dy < span * 0.7) {
+      // the whole stroke, from where the finger came down
+      const b = at(e)
+      cut = { x1: d.from.x, y1: d.from.y, x2: b.x, y2: b.y }
+      swiped = true
+      buzz([8, 30, 18])
+      onopen()
+      setTimeout(() => (cut = null), 520)
+      setTimeout(() => (swiped = false), 400)
+    }
+    setTimeout(() => (trail = []), 60)
+  }
+  const trailPts = $derived(trail.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '))
+
   // where the epic sparks rise from, along the bottom edge, and when
   const SPARKS = Array.from({ length: 12 }, (_, i) => ({ x: 6 + ((i * 37) % 88), d: (i * 173) % 1400, s: 0.6 + ((i * 7) % 5) / 10 }))
 
@@ -179,14 +234,26 @@
     <div class="wrap">
       {#if stage === 'idle' && top}{@render top()}{/if}
 
-      <div class="packbox" class:hot={working}>
+      <div
+        class="packbox"
+        class:hot={working}
+        class:armed
+        bind:this={box}
+        onpointerdown={sdown}
+        onpointermove={smove}
+        onpointerup={sup}
+        onpointercancel={() => ((drag = null), (trail = []))}
+        role="presentation"
+      >
         <span class="aura"></span>
         <button
+          bind:this={packEl}
           class="pack"
+          class:cutnow={!!cut}
           class:work={working}
           class:late={stage === 'confirm'}
           class:torn={stage === 'reveal'}
-          onclick={onopen}
+          onclick={() => swiped || onopen()}
           disabled={!canOpen || stage !== 'idle'}
           aria-label="open a pack"
         >
@@ -197,6 +264,12 @@
             <span class="tear"><i></i></span>
           </span>
         </button>
+        {#if trail.length > 1}
+          <svg class="blade" aria-hidden="true"><polyline points={trailPts} /></svg>
+        {/if}
+        {#if cut}
+          <svg class="blade slash" aria-hidden="true"><line x1={cut.x1} y1={cut.y1} x2={cut.x2} y2={cut.y2} /></svg>
+        {/if}
       </div>
 
       {#if working && label}
@@ -280,6 +353,65 @@
     place-items: center;
     padding: 1.4rem 2rem 0.6rem;
   }
+  /* a sideways swipe is ours, up and down still scrolls */
+  .packbox.armed {
+    touch-action: pan-y;
+  }
+  /* the finger's trail, and the cut once it counts */
+  .blade {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .blade polyline,
+  .blade line {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px var(--color-sun));
+  }
+  .slash line {
+    stroke-width: 9;
+    stroke-dasharray: 600;
+    stroke-dashoffset: 600;
+    animation: slash 480ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+  }
+  @keyframes slash {
+    40% {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+      opacity: 0;
+      stroke-width: 2;
+    }
+  }
+  /* the cut lands: the pack jolts once, then the working jitter takes over. Doubled class: beats .pack.work */
+  .pack.cutnow.cutnow {
+    animation: cut-jolt 320ms ease-out;
+  }
+  @keyframes cut-jolt {
+    30% {
+      transform: translateX(-4px) rotate(-2deg) scale(1.03);
+    }
+    60% {
+      transform: translateX(3px) rotate(1.2deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .slash line,
+    .pack.cutnow.cutnow {
+      animation: none;
+    }
+  }
+
   /* the glow behind it: faint while idle, it grows with the bar */
   .aura {
     position: absolute;

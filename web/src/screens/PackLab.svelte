@@ -192,7 +192,7 @@
       onopen={open}
       cardW={bigW}
       canOpen={!clean || purse >= 30}
-      cta={!clean ? 'tap to rip it open (pretend, nothing is spent)' : purse >= 30 ? 'tap to pay 30 flies and rip it open' : 'not enough flies right now'}
+      cta={!clean ? 'swipe across the pack to rip it open (pretend, nothing is spent)' : purse >= 30 ? 'swipe across the pack to rip it open for 30 flies' : 'not enough flies right now'}
     >
       {#snippet top()}
         {#if clean}

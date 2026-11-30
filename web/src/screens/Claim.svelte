@@ -54,7 +54,7 @@
     invite={joining}
     canOpen={packs > 0}
     onopen={open}
-    cta={packs > 0 ? `tap to pay ${FLIES.pack} flies and rip it open` : 'not enough flies right now'}
+    cta={packs > 0 ? `swipe across the pack to rip it open for ${FLIES.pack} flies` : 'not enough flies right now'}
   >
     {#snippet top()}
       {#if invite}
