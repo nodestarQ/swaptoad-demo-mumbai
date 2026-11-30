@@ -8,6 +8,8 @@
   import TabBar from './components/TabBar.svelte'
   import DevPanel from './components/DevPanel.svelte'
   import Busy from './components/Busy.svelte'
+  import Intro from './components/Intro.svelte'
+  import { INTRO } from './lib/intro.svelte'
 
   import Gate from './screens/Gate.svelte'
   import Join from './screens/Join.svelte'
@@ -201,6 +203,10 @@
   })
 
   const dx = $derived(R.dir * 26)
+  // the tour, once per phone: a member in their binder, with nothing else going on
+  const intro = $derived(
+    ready && !INTRO.seen && route.n === 'collection' && !!S.wallet && !!S.member && !S.member.isAdmin && S.member.tier !== 'none' && !S.busy && !S.scan,
+  )
 </script>
 
 <div class="shell">
@@ -282,6 +288,7 @@
       {/if}
     {/if}
 
+    {#if intro}<Intro />{/if}
     {#if S.busy}<Busy />{/if}
     <!-- update notices, see lib/status.svelte.ts. A reload only offered while nothing is running -->
     {#if U.maintenance && U.maintenance !== dismissed}

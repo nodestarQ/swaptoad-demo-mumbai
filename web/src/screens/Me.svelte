@@ -5,6 +5,7 @@
   import { go } from '../lib/router.svelte'
   import { FLIES, RULES, S, badgeFliesEarned, badgeRows, deployment, fliesSpendable, fmtFlies, forgetWallet, owned, rebuildWallet, wallet } from '../lib/store.svelte'
   import { short, timeAgo } from '../lib/util'
+  import { resetIntro } from '../lib/intro.svelte'
 
   const m = $derived(S.member)
   const st = $derived(S.stats)
@@ -75,6 +76,9 @@
     <div class="rl" class:hit={m?.surveyDone}>
       <i>3</i><span>the survey side quest</span><b>{RULES.surveyInvites} codes</b>
     </div>
+    <button class="rl link" onclick={() => (resetIntro(), go('/collection'))}>
+      <i>?</i><span>how swaptoad works, the short tour</span><b>›</b>
+    </button>
   </div>
 
   <p class="label sec">the event</p>
@@ -252,7 +256,7 @@
     font: inherit;
     color: inherit;
   }
-  .rl:last-of-type {
+  .rl:last-child {
     border-bottom: 0;
   }
   .rl i {
