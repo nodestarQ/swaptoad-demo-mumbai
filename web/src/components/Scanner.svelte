@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte'
   import jsQR from 'jsqr'
   import Icon from './Icon.svelte'
+  import { cameraHelp } from '../lib/camerahelp'
   import type { Snippet } from 'svelte'
 
   let {
@@ -62,12 +63,7 @@
         s.getTracks().forEach((t) => t.stop())
         return
       }
-      stream = s
-      video.srcObject = s
-      await video.play()
-      why = null
-      live = true
-      tick()
+      await use(s)
     } catch (e) {
       if (mine !== attempt) return
       stop()
@@ -78,8 +74,55 @@
     }
   }
 
+  async function use(s: MediaStream) {
+    stream = s
+    video.srcObject = s
+    await video.play()
+    why = null
+    live = true
+    tick()
+  }
+
+  /**
+   * After a "block", a page can't bring the prompt back with getUserMedia. Chrome 151+ has <usermedia>: a tap on it
+   * runs Chrome's own way back to "allow", no digging in the site settings
+   * (https://developer.chrome.com/blog/usermedia-html-element). Elsewhere the steps in MSG.blocked stay
+   */
+  const canRecover = 'HTMLUserMediaElement' in window
+  let recover: HTMLDivElement | undefined = $state()
+  $effect(() => {
+    if (why !== 'blocked' || !canRecover || !recover) return
+    const el = document.createElement('usermedia') as HTMLElement & {
+      stream?: MediaStream | null
+      setConstraints?: (c: MediaStreamConstraints) => void
+    }
+    try {
+      // video only, audio: false throws. Chrome 156 still labels its button "microphone and camera"
+      el.setConstraints?.({ video: { facingMode: { ideal: 'environment' } } })
+    } catch {
+      /* the defaults ask for the camera too */
+    }
+    const b = document.createElement('button')
+    b.className = 'btn btn-sm btn-sun'
+    b.textContent = 'Allow camera'
+    el.append(b)
+    el.addEventListener('stream', () => {
+      if (!el.stream || gone) return
+      // the permission change may have started the camera already, see start()
+      if (live) return el.stream.getTracks().forEach((t) => t.stop())
+      // in case a version asks for audio anyway: we only keep the picture
+      el.stream.getAudioTracks().forEach((t) => t.stop())
+      use(el.stream).catch(() => (why = 'none'))
+    })
+    recover.append(el)
+    return () => el.remove()
+  })
+
+  const help = cameraHelp()
   const MSG = {
-    blocked: 'The camera is blocked. Tap the icon left of the address bar, allow Camera in the site settings, then try again. Or paste the code below.',
+    blocked: canRecover
+      ? 'The camera is blocked. Tap below to allow it again, or paste the code.'
+      : help.steps,
     none: 'No camera here. Paste or type the code below.',
     slow: 'Waiting for camera access. Allow it in the browser prompt, or paste the code below.',
   }
@@ -126,7 +169,15 @@
       <p>{why ? MSG[why] : 'Starting camera…'}</p>
       {#if why}
         <div class="row">
-          {#if why !== 'none'}<button class="btn btn-sm btn-sun" onclick={start}>Try again</button>{/if}
+          {#if why === 'blocked' && canRecover}
+            <div class="recover" bind:this={recover}></div>
+          {:else if why !== 'none'}
+            {#if why === 'blocked' && help.reload}
+              <button class="btn btn-sm btn-sun" onclick={() => location.reload()}>Reload</button>
+            {:else}
+              <button class="btn btn-sm btn-sun" onclick={start}>Try again</button>
+            {/if}
+          {/if}
           <button class="btn btn-sm" onclick={() => field?.focus()}>Paste instead</button>
         </div>
       {/if}
@@ -191,10 +242,23 @@
   }
   .off .row {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 0.5rem;
   }
   .off .btn {
     color: var(--color-ink);
+    white-space: nowrap;
+  }
+  /* Chrome draws this button itself, these are the parts a page may style (3:1 contrast, opacity 1) */
+  .recover :global(usermedia) {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: var(--color-ink);
+    background: var(--color-sun);
+    border: 2.5px solid var(--ink);
+    border-radius: 999px;
   }
   .reticle {
     position: absolute;
