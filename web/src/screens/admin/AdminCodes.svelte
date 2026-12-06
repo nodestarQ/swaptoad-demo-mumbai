@@ -35,17 +35,35 @@
     }
   }
 
-  // codes are signatures made on this phone, the chain only learns about one when it gets redeemed
+  // codes are signatures made on this phone, the chain only learns about one when it gets redeemed.
+  // Every open code is one chain read, and all phones share a few reads a second through the relayer: so one round at a
+  // time, a used code is never asked about again, and nothing while the screen is hidden
+  let loading = false
+  let again = false
   async function loadIssued() {
-    const n = S.wallet?.counters.invite ?? 0
-    // a batch link's codes are the relayer's to hand out, not shown here
-    const inBatch = new Set(batchCodes())
-    const ids = Array.from({ length: n }, (_, i) => i).filter((i) => !inBatch.has(i))
-    issued = (await Promise.all(ids.map((i) => wallet().issuedInvite(i)))).reverse()
+    if (loading) return void (again = true)
+    loading = true
+    try {
+      const n = S.wallet?.counters.invite ?? 0
+      // a batch link's codes are the relayer's to hand out, not shown here
+      const inBatch = new Set(batchCodes())
+      const ids = Array.from({ length: n }, (_, i) => i).filter((i) => !inBatch.has(i))
+      const known = new Map(issued.map((c) => [c.index, c]))
+      issued = (await Promise.all(ids.map((i) => (known.get(i)?.used ? known.get(i)! : wallet().issuedInvite(i))))).reverse()
+    } catch (e) {
+      // a busy moment upstream: keep what's on screen, the next round tries again
+      console.warn('invite codes', e)
+    } finally {
+      loading = false
+      if (again) {
+        again = false
+        loadIssued()
+      }
+    }
   }
   $effect(() => {
     loadIssued()
-    const t = setInterval(loadIssued, 6000)
+    const t = setInterval(() => document.hidden || loadIssued(), 20_000)
     return () => clearInterval(t)
   })
 
