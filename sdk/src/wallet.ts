@@ -220,6 +220,12 @@ export class Unconfirmed extends Error {
     }
 }
 
+/**
+ * Flies the chain should have for us by now: the shop's refund, or a join or claim whose tx wasn't confirmed in time.
+ * A join still in flight is pending at 0, its own call settles it
+ */
+const waitsForFlies = (f: FlyRecord) => f.status === "pending" && f.pre !== undefined && BigInt(f.amount) > 0n && ["refund", "join", "invite"].includes(f.via);
+
 /** an expected tx that never showed up is forgotten after this */
 const EXPECT_MS = 60 * 60_000;
 
@@ -974,7 +980,12 @@ export class SwaptoadWallet {
         return null;
     }
 
-    private async gachaFlies(fn: "join" | "claimFlies", via: FlyRecord["via"], args: (pre: bigint) => readonly unknown[]): Promise<FlyRecord> {
+    /**
+     * `expect`: what the gacha should pay. A tx that went out but wasn't confirmed in time keeps its pending note at
+     * that amount, refreshFlies settles it once it's in the tree. Dropping it lost a new member's 30 join Flies
+     * whenever the RPC was slow: the join landed, the app had no note
+     */
+    private async gachaFlies(fn: "join" | "claimFlies", via: FlyRecord["via"], expect: bigint, args: (pre: bigint) => readonly unknown[]): Promise<FlyRecord> {
         const rec = this.pendingFlies(via, 0n);
         try {
             const receipt = await this.forward(fn, args(BigInt(rec.pre!)));
@@ -982,7 +993,10 @@ export class SwaptoadWallet {
             if (amount === null) throw new Error("the gacha answered, but no Flies note of ours is in the receipt");
             return this.settle(rec, amount);
         } catch (e) {
-            this.dropPending(rec);
+            if (e instanceof Unconfirmed && expect > 0n) {
+                this.state.flies = this.fliesState.map((f) => (f.id === rec.id ? { ...f, amount: expect.toString(), at: Date.now() } : f));
+                this.save();
+            } else this.dropPending(rec);
             throw e;
         }
     }
@@ -996,12 +1010,13 @@ export class SwaptoadWallet {
             this.state.inbox = { next: (await this.client.getBlockNumber({ cacheTime: 0 })).toString() };
             this.save();
         }
-        return this.gachaFlies("join", "join", (pre) => [code, tier, signature, pre, randomMessage()]);
+        const { joinFlies } = await this.getPrices();
+        return this.gachaFlies("join", "join", joinFlies, (pre) => [code, tier, signature, pre, randomMessage()]);
     }
 
     /** collect the invite rewards as one note */
     async claimFlies(): Promise<FlyRecord> {
-        return this.gachaFlies("claimFlies", "invite", (pre) => [pre, randomMessage()]);
+        return this.gachaFlies("claimFlies", "invite", await this.fliesOwed(), (pre) => [pre, randomMessage()]);
     }
 
     /**
@@ -1103,7 +1118,7 @@ export class SwaptoadWallet {
 
     /** pending Flies the chain has by now, like the shop's refund. Returns what arrived */
     async refreshFlies(tree?: TreeLike): Promise<FlyRecord[]> {
-        const pending = this.fliesState.filter((f) => f.status === "pending" && f.via === "refund");
+        const pending = this.fliesState.filter(waitsForFlies);
         if (pending.length === 0) return [];
         const t = tree ?? (await this.tree());
         const flies = fliesAssetId(this.ctx);
@@ -1111,6 +1126,12 @@ export class SwaptoadWallet {
         for (const rec of pending) {
             const amount = BigInt(rec.amount);
             if (t.indexOf(hashCommitment({ preCommitmentHash: BigInt(rec.pre!), assetId: flies, amount })) < 0) continue;
+            // a rebuild found it first and may have seen it spent: that record stays as it is
+            const id = toHex(hashNote(flyToNote(this.ctx, { amount, keyIndex: rec.keyIndex, sharedNonce: BigInt(rec.nonce) })));
+            if (this.fliesState.some((f) => f.id === id)) {
+                this.dropPending(rec);
+                continue;
+            }
             arrived.push(this.settle(rec, amount));
         }
         return arrived;
@@ -1687,7 +1708,7 @@ export class SwaptoadWallet {
                 .map((c) => ({ id: c.id, lock: toCardNote(c) as LockNote, fly: false })),
             ...this.fliesLocked().map((f) => ({ id: f.id, lock: toFlyNote(f) as LockNote, fly: true })),
         ];
-        const waiting = this.fliesState.some((f) => f.status === "pending" && f.via === "refund");
+        const waiting = this.fliesState.some(waitsForFlies);
         const expecting = (this.state.expected ?? []).length > 0;
         if (locks.length === 0 && !waiting && !expecting) return happened;
         const tree = await this.tree();

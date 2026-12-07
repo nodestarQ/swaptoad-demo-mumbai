@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CardRecord } from '@swaptoad/sdk'
+  import { Unconfirmed, type CardRecord } from '@swaptoad/sdk'
   import Screen from '../components/Screen.svelte'
   import FlyCoin from '../components/FlyCoin.svelte'
   import PackRip, { type Stage } from '../components/PackRip.svelte'
@@ -36,7 +36,8 @@
     } catch (e) {
       stage = 'idle'
       toast(humanize(e), true)
-      if (invite) go('/gate', { replace: true })
+      // a join that may have landed: the binder shows its flies as on the way and picks them up from the chain
+      if (invite) go(e instanceof Unconfirmed ? '/collection' : '/gate', { replace: true })
     }
   }
 
