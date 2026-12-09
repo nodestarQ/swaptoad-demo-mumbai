@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import type { BatchStatus, InviteCode, InviteTier } from '@swaptoad/sdk'
   import Screen from '../../components/Screen.svelte'
   import Qr from '../../components/Qr.svelte'
@@ -61,7 +62,7 @@
       }
     }
   }
-  $effect(() => {
+  onMount(() => {
     loadIssued()
     const t = setInterval(() => document.hidden || loadIssued(), 20_000)
     return () => clearInterval(t)
@@ -81,7 +82,7 @@
     const got = await Promise.all(myBatches().map((id) => batchStatus(id).catch(() => null)))
     batches = got.filter((b) => b !== null)
   }
-  $effect(() => {
+  onMount(() => {
     loadBatches()
     const t = setInterval(loadBatches, 15_000)
     return () => clearInterval(t)

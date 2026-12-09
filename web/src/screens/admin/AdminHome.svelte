@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import Screen from '../../components/Screen.svelte'
   import Icon from '../../components/Icon.svelte'
   import { go } from '../../lib/router.svelte'
@@ -13,7 +14,7 @@
   async function load() {
     ;[roster, shielded, gas, shop] = await Promise.all([adminRoster(), shieldedTxCount(), sponsor(), shopStats()])
   }
-  $effect(() => {
+  onMount(() => {
     load()
     const t = setInterval(load, 6000)
     return () => clearInterval(t)

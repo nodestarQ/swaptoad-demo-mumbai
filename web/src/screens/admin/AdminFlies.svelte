@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import type { GiftRecord } from '@swaptoad/sdk'
   import { parseEther } from 'viem'
   import Screen from '../../components/Screen.svelte'
@@ -38,7 +39,7 @@
       /* the chain is busy, the next round tries again */
     }
   }
-  $effect(() => {
+  onMount(() => {
     loadBudget()
     const t = setInterval(loadBudget, 15_000)
     return () => clearInterval(t)

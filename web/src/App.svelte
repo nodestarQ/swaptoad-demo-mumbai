@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { fly } from 'svelte/transition'
   import { R, go } from './lib/router.svelte'
   import { S, checkFills, checkInbox, deployment, enterDemo, fmtFlies, leaveDemo, refresh, resync, toast, waiting } from './lib/store.svelte'
@@ -129,7 +130,7 @@
   let dismissed = $state<string | null>(null)
   watchStatus()
 
-  $effect(() => {
+  onMount(() => {
     refresh().finally(() => {
       ready = true
       // once per start: catches what an earlier session lost track of
@@ -155,7 +156,7 @@
   }
 
   // maker side: someone may fill one of our offers while we look at anything
-  $effect(() => {
+  onMount(() => {
     // one check at a time: on a slow moment they'd pile up and make it slower
     let checking = false
     const t = setInterval(async () => {
