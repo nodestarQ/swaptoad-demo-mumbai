@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import Screen from '../../components/Screen.svelte'
   import Card from '../../components/Card.svelte'
   import { adminPool, type TokenWhere } from '../../lib/store.svelte'
@@ -14,7 +15,7 @@
       /* relayer restarting, the next round tries again */
     }
   }
-  $effect(() => {
+  onMount(() => {
     load()
     // cheap now: one request to the relayer, no chain reads
     const t = setInterval(load, 10_000)

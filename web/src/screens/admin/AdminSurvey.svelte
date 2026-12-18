@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { SURVEY, answerText, type Question } from '@swaptoad/sdk'
   import Screen from '../../components/Screen.svelte'
   import { S, adminSurvey, type SurveyResponse } from '../../lib/store.svelte'
@@ -11,7 +12,7 @@
     rows = await adminSurvey()
     loaded = true
   }
-  $effect(() => {
+  onMount(() => {
     load()
     const t = setInterval(load, 10_000)
     return () => clearInterval(t)

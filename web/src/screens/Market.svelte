@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { decodeOffer, type MarketListing } from '@swaptoad/sdk'
   import Screen from '../components/Screen.svelte'
   import Card from '../components/Card.svelte'
@@ -24,7 +25,7 @@
       failed = true
     }
   }
-  $effect(() => {
+  onMount(() => {
     load()
     const timer = setInterval(load, 10_000)
     return () => clearInterval(timer)

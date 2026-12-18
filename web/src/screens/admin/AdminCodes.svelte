@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import type { BatchStatus, InviteCode, InviteTier } from '@swaptoad/sdk'
   import Screen from '../../components/Screen.svelte'
   import Qr from '../../components/Qr.svelte'
@@ -6,7 +7,6 @@
   import ShareLink from '../../components/ShareLink.svelte'
   import { S, batchCodes, batchStatus, closeBatch, makeBatch, myBatches, origin, run, wallet } from '../../lib/store.svelte'
   import { buzz } from '../../lib/util'
-  import { untrack } from 'svelte'
 
   let batch = $state<InviteCode[]>([])
   let shown = $state<number | null>(null)
@@ -72,10 +72,9 @@
       }
     }
   }
-  // untracked: loadIssued reads `issued` and the wallet's counters, a tracked read would rerun this effect every time
-  // it sets them, an endless loop that froze the page
-  $effect(() => {
-    untrack(loadIssued)
+  // onMount tracks nothing: in an $effect, loadIssued's reads of `issued` reran it on every write, a loop that froze the page
+  onMount(() => {
+    loadIssued()
     const t = setInterval(() => document.hidden || loadIssued(), 20_000)
     return () => clearInterval(t)
   })
@@ -94,8 +93,8 @@
     const got = await Promise.all(myBatches().map((id) => batchStatus(id).catch(() => null)))
     batches = got.filter((b) => b !== null)
   }
-  $effect(() => {
-    untrack(loadBatches)
+  onMount(() => {
+    loadBatches()
     const t = setInterval(loadBatches, 15_000)
     return () => clearInterval(t)
   })
