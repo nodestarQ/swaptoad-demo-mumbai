@@ -6,7 +6,7 @@
   import Qr from '../components/Qr.svelte'
   import FlyCoin from '../components/FlyCoin.svelte'
   import { go, query } from '../lib/router.svelte'
-  import { S, fliesSpendable, fmtFlies, owned, run, wallet } from '../lib/store.svelte'
+  import { S, fliesSpendable, fmtFlies, origin, owned, run, wallet } from '../lib/store.svelte'
   import { buzz } from '../lib/util'
   import { t } from '../lib/i18n.svelte'
 
@@ -18,7 +18,7 @@
 
   const shownId = $derived(sent?.id ?? query('id'))
   const gift = $derived(S.wallet?.gifts?.find((g) => g.id === shownId) ?? null)
-  const link = $derived(gift ? `${location.origin}${location.pathname}#/g/${gift.payload}` : '')
+  const link = $derived(gift ? `${origin()}#/g/${gift.payload}` : '')
 
   const wei = $derived.by(() => {
     try {

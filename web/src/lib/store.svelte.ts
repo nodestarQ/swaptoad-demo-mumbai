@@ -5,7 +5,7 @@
  * localStorage holds the mnemonic in plain text. Demo trade-off: export it from the Me screen, and anyone with
  * this phone unlocked can too
  */
-import { t } from './i18n.svelte'
+import { LANG, t } from './i18n.svelte'
 import {
   decodeAnswers,
   PENDING_SHOWN_MS,
@@ -746,4 +746,5 @@ export function humanize(e: unknown): string {
   return said.length > 140 ? said.slice(0, 140) + '…' : said
 }
 
-export const origin = () => `${location.origin}${location.pathname}`
+// links someone else opens: in Chinese they point at /zh/, the page with the Chinese preview card (vite.config.ts)
+export const origin = () => `${location.origin}${LANG.code === 'zh' ? '/zh/' : '/'}`

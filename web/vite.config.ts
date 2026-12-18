@@ -18,11 +18,41 @@ const isolation = {
   'Cross-Origin-Embedder-Policy': 'credentialless',
 }
 
+// the preview card for Chinese chats: crawlers don't run the app, so /zh/ is a copy of index.html with Chinese tags.
+// The app starts in Chinese there (lib/i18n.svelte.ts), and links made on it keep the /zh/ so they preview in Chinese too
+const ZH_TEXT = '开卡包，集青蛙，随手换。谁手里有什么，没人看得见。测试网 Demo 已上线。'
+const ZH: [string, string][] = [
+  ['<html lang="en">', '<html lang="zh-CN">'],
+  ['rip packs, collect toads, swap them. with plausible deniability. demo on testnet now.', ZH_TEXT],
+  ['"https://swaptoad.xyz/" />', '"https://swaptoad.xyz/zh/" />'],
+  ['<meta property="og:locale" content="en_US" />', '<meta property="og:locale" content="zh_CN" />'],
+  ['<meta property="og:locale:alternate" content="zh_CN" />', '<meta property="og:locale:alternate" content="en_US" />'],
+  ['https://swaptoad.xyz/og.png', 'https://swaptoad.xyz/og-zh.png'],
+  ['three swaptoad cards in ultra foil: Eye of The Storm, GigaToad and The Anonymity Set', '三张超闪 swaptoad 卡牌：Eye of The Storm、GigaToad 和 The Anonymity Set'],
+]
+// the hreflang links name both pages on both: put back the English one the og:url swap above turned into /zh/
+const ZH_FIX: [string, string][] = [['hreflang="en" href="https://swaptoad.xyz/zh/"', 'hreflang="en" href="https://swaptoad.xyz/"']]
+
 export default defineConfig({
   plugins: [
     tailwindcss(),
     svelte(),
     ...(phone ? [basicSsl()] : []),
+    {
+      name: 'zh-page',
+      apply: 'build',
+      enforce: 'post',
+      generateBundle(_, bundle) {
+        const page = bundle['index.html']
+        if (page?.type !== 'asset') throw new Error('zh-page: no index.html in the bundle')
+        let html = String(page.source)
+        for (const [en, zh] of [...ZH, ...ZH_FIX]) {
+          if (!html.includes(en)) throw new Error(`zh-page: index.html no longer has ${en}`)
+          html = html.replaceAll(en, zh)
+        }
+        this.emitFile({ type: 'asset', fileName: 'zh/index.html', source: html })
+      },
+    },
     {
       name: 'version-file',
       apply: 'build',

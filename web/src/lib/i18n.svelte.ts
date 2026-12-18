@@ -19,6 +19,8 @@ function initial(): Lang {
   } catch {
     /* no storage (private mode): follow the phone */
   }
+  // swaptoad.xyz/zh/ is the page with the Chinese link preview: whoever opens a link from there starts in Chinese
+  if (location.pathname.startsWith('/zh/')) return 'zh'
   return (navigator.languages ?? [navigator.language]).some((l) => /^zh/i.test(l)) ? 'zh' : 'en'
 }
 

@@ -18,13 +18,18 @@
     <!-- the fonts come from our own server (main.ts, @fontsource): Google Fonts is blocked in mainland China and
          a stylesheet in the head that never loads keeps the page blank -->
     <title>swaptoad</title>
-    <!-- the preview card on X and in chats. Crawlers never see the part after #, so every link gets this one -->
+    <!-- the preview card on X and in chats. Crawlers never see the part after #, so every link gets this one.
+         /zh/ gets a Chinese copy of this page, see zhPage in vite.config.ts -->
     <meta name="description" content="rip packs, collect toads, swap them. with plausible deniability. demo on testnet now." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="swaptoad" />
     <meta property="og:title" content="swaptoad" />
     <meta property="og:description" content="rip packs, collect toads, swap them. with plausible deniability. demo on testnet now." />
     <meta property="og:url" content="https://swaptoad.xyz/" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <link rel="alternate" hreflang="en" href="https://swaptoad.xyz/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://swaptoad.xyz/zh/" />
     <meta property="og:image" content="https://swaptoad.xyz/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
