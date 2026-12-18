@@ -6,6 +6,7 @@
   import { S, deployment, forgetWallet, importWallet } from '../lib/store.svelte'
   import { buzz } from '../lib/util'
   import { t } from '../lib/i18n.svelte'
+  import LangSwitch from '../components/LangSwitch.svelte'
 
   let err = $state('')
   let staff = $state(false)
@@ -36,6 +37,8 @@
 </script>
 
 <div class="gate no-bar">
+  <!-- the first screen a new player sees, often from a link in the other language -->
+  <div class="lsw"><LangSwitch /></div>
   <div class="brand">
     <span class="logo a-bob"><img src="{import.meta.env.BASE_URL}warptoad.webp" alt="warptoad" draggable="false" /></span>
     <h1>swaptoad</h1>
@@ -93,9 +96,15 @@
     margin-top: 1.4rem;
   }
   .gate {
+    position: relative;
     grid-area: 1 / 1;
     overflow-y: auto;
     padding: calc(var(--safe-t) + 2rem) 1.2rem calc(2rem + var(--safe-b));
+  }
+  .lsw {
+    position: absolute;
+    top: calc(var(--safe-t) + 0.85rem);
+    right: 1rem;
   }
   .brand {
     text-align: center;

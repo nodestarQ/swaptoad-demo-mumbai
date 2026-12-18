@@ -7,18 +7,20 @@
   // a batch link, see sdk/src/batch.ts: the relayer hands out one of its codes, then it's the normal join
   let { id }: { id: string } = $props()
 
-  let why = $state<string | null>(null)
+  // the error itself, put into words on screen: a switch of language words it again
+  let failed = $state<{ e: unknown } | null>(null)
+  const why = $derived(failed && humanize(failed.e))
   $effect(() => {
     // in already: App sends them on, no spot taken for nothing
     if (S.member && (S.member.isAdmin || S.member.tier !== 'none')) return
     takeBatch(id).then(
       (payload) => go(`/join/${payload}`, { replace: true }),
-      (e) => (why = humanize(e)),
+      (e) => (failed = { e }),
     )
   })
 </script>
 
-<Screen showBack backTo="/gate">
+<Screen showBack backTo="/gate" lang>
   <div class="hero">
     {#if !why}
       <span class="stamp">{t('getting you a spot…')}</span>

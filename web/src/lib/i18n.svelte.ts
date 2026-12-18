@@ -28,6 +28,11 @@ export const LANG = $state({ code: initial() })
 
 function mark(l: Lang) {
   document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en'
+  // the address follows too, so one copied from the address bar previews in the same language. No reload: both pages
+  // are the same app, the router only reads what's after the #
+  const path = l === 'zh' ? '/zh/' : '/'
+  if ((location.pathname === '/' || location.pathname === '/zh/') && location.pathname !== path)
+    history.replaceState(history.state, '', `${path}${location.search}${location.hash}`)
 }
 mark(LANG.code)
 

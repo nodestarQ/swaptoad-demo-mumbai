@@ -23,7 +23,7 @@
   }
 </script>
 
-<Screen showBack backTo="/gate" title={t('Bring your wallet back')}>
+<Screen showBack backTo="/gate" lang title={t('Bring your wallet back')}>
   <p class="lead">{t('Type the 12 words you saved from the Me screen.')}</p>
   <textarea class="field mono" rows="4" bind:value={words} placeholder={t('apple banana …')} autocapitalize="off" spellcheck="false"
   ></textarea>

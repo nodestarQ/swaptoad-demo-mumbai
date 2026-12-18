@@ -24,7 +24,7 @@
   }
 </script>
 
-<Screen showBack backTo="/gate">
+<Screen showBack backTo="/gate" lang>
   {#if !check}
     <div class="hero"><span class="stamp">{t('checking the code…')}</span></div>
   {:else if !check.ok}

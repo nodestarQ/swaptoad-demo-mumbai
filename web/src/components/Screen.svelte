@@ -4,7 +4,8 @@
   import { R, back, go } from '../lib/router.svelte'
   import { S } from '../lib/store.svelte'
   import { X_HANDLE } from '../lib/bugs'
-  import { LANG, setLang, t } from '../lib/i18n.svelte'
+  import { t } from '../lib/i18n.svelte'
+  import LangSwitch from './LangSwitch.svelte'
 
   let {
     title = '',
@@ -12,6 +13,7 @@
     showBack = false,
     backTo = '/collection',
     tabs = false,
+    lang = false,
     flush = false,
     tone = '',
     right,
@@ -22,6 +24,8 @@
     showBack?: boolean
     backTo?: string
     tabs?: boolean
+    /** the language switch next to the back button, for the screens before someone is in (no tab bar yet) */
+    lang?: boolean
     flush?: boolean
     tone?: string
     right?: Snippet
@@ -30,15 +34,12 @@
 </script>
 
 <section class="screen no-bar" class:tabs style={tone ? `--tone:${tone}` : ''}>
-  {#if title || showBack || right || tabs}
+  {#if title || showBack || right || tabs || lang}
     <header class="head">
       <!-- the main screens share one bar on top: us on X and you, side by side on the right -->
       {#if tabs}
         <div class="bar">
-          <!-- shows the other language: one tap switches the whole app, Me has the same switch -->
-          <button class="box lang" onclick={() => setLang(LANG.code === 'zh' ? 'en' : 'zh')} aria-label={LANG.code === 'zh' ? 'Switch to English' : '切换到中文'} lang={LANG.code === 'zh' ? 'en' : 'zh-CN'}>
-            {LANG.code === 'zh' ? 'EN' : '中文'}
-          </button>
+          <LangSwitch />
           <!-- on the Me page the X link sits with the other links instead -->
           {#if R.path !== '/me'}<a class="box" href="https://x.com/{X_HANDLE}" target="_blank" rel="noopener noreferrer" aria-label={t('@{handle} on X', { handle: X_HANDLE })}>
             <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"
@@ -56,7 +57,7 @@
           {/if}
         </div>
       {/if}
-      {#if title || showBack || right}
+      {#if title || showBack || right || lang}
         <div class="line">
           {#if showBack}
             <button class="btn btn-sm rnd" onclick={() => back(backTo)} aria-label={t('Back')}>
@@ -68,6 +69,7 @@
             {#if sub}<p class="sub">{sub}</p>{/if}
           </div>
           {#if right}<div class="rt">{@render right()}</div>{/if}
+          {#if lang}<LangSwitch />{/if}
         </div>
       {/if}
     </header>
@@ -108,13 +110,6 @@
     justify-content: flex-end;
     align-items: center;
     gap: 0.5rem;
-  }
-  .lang {
-    font-weight: 800;
-    font-size: 0.85rem;
-    /* EN and 中文 differ in width, the bar shouldn't jump on a switch */
-    min-width: 3.6rem;
-    justify-content: center;
   }
   /* same rounded box as the panels, smaller */
   .box {
