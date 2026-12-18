@@ -6,6 +6,7 @@
   import { go } from '../lib/router.svelte'
   import { FLIES, PACK_WEI, S, badgeRows, badgesReady, fliesPending, fliesSpendable, fmtFlies, isLocked, owned, packsLeft, rebuildWallet } from '../lib/store.svelte'
   import { RARITY, cardOf, type Rarity } from '../lib/pool'
+  import { t } from '../lib/i18n.svelte'
 
   const cards = $derived(owned())
   const packs = $derived(packsLeft())
@@ -33,27 +34,27 @@
 
 <Screen tabs>
   <div class="top">
-    <p class="label">my binder</p>
+    <p class="label">{t('my binder')}</p>
     <div class="count">
-      <h1>{cards.length} <span>{cards.length === 1 ? 'toad' : 'toads'}</span></h1>
+      <h1>{cards.length} <span>{cards.length === 1 ? t('toad') : t('toads')}</span></h1>
       <!-- every rarity, the ones you don't have yet greyed out -->
       <ul class="rars">
         {#each Object.entries(counts) as [k, n]}
           <li class:zero={n === 0}>
             <i style="background:{RARITY[k as Rarity].color}"></i><b>{n}</b>
-            {RARITY[k as Rarity].label}
+            {t(RARITY[k as Rarity].label)}
           </li>
         {/each}
       </ul>
     </div>
     <div class="tools">
-      <button class="btn btn-sm" onclick={() => go('/gallery')}>📖 all cards</button>
+      <button class="btn btn-sm" onclick={() => go('/gallery')}>📖 {t('all cards')}</button>
       <!-- the loop: collect, prove, get flies -->
       <button class="btn btn-sm badges" class:hot={ready > 0} onclick={() => go('/badges')}>
         🏅 {badges.filter((b) => b.claimed).length}/{badges.length}{#if ready > 0}<i class="bub">{ready}</i>{/if}
       </button>
       <!-- a card that already moved, or one that's missing: the binder checks itself against the chain -->
-      <button class="btn btn-sm sync" class:spin={syncing} onclick={sync} disabled={syncing} aria-label="Resync with the chain">
+      <button class="btn btn-sm sync" class:spin={syncing} onclick={sync} disabled={syncing} aria-label={t('Resync with the chain')}>
         <Icon n="refresh" size={18} />
       </button>
     </div>
@@ -63,32 +64,32 @@
   <div class="duo">
     <div class="box white">
       <FlyCoin size={34} />
-      <b class="h">{fmtFlies(balance)} flies</b>
+      <b class="h">{t('{n} flies', { n: fmtFlies(balance) })}</b>
       <small>
-        {#if pending > 0n}+{fmtFlies(pending)} on the way{:else if owed > 0n}incl. {fmtFlies(owed)} from invites{:else}yours to spend or give{/if}
+        {#if pending > 0n}{t('+{n} on the way', { n: fmtFlies(pending) })}{:else if owed > 0n}{t('incl. {n} from invites', { n: fmtFlies(owed) })}{:else}{t('yours to spend or give')}{/if}
       </small>
       {#each giftFlies as g (g.id)}
-        <button class="gl" onclick={() => go(`/gift?id=${g.id}`)}>🎁 {fmtFlies(BigInt(g.flies!))} waiting in a gift</button>
+        <button class="gl" onclick={() => go(`/gift?id=${g.id}`)}>🎁 {t('{n} waiting in a gift', { n: fmtFlies(BigInt(g.flies!)) })}</button>
       {/each}
       <div class="pair">
-        <button class="btn btn-sm" onclick={() => go('/send')}>Send</button>
-        <button class="btn btn-sm" onclick={() => go('/receive')}>Receive</button>
+        <button class="btn btn-sm" onclick={() => go('/send')}>{t('Send')}</button>
+        <button class="btn btn-sm" onclick={() => go('/receive')}>{t('Receive')}</button>
       </div>
     </div>
 
     {#if packs > 0}
       <div class="box sun">
         <span class="ic">🎁</span>
-        <b class="h">Open a pack</b>
-        <small>{FLIES.pack} flies, {FLIES.refund} come back</small>
-        <button class="btn btn-sm btn-go act" onclick={() => go('/claim')}>Open it</button>
+        <b class="h">{t('Open a pack')}</b>
+        <small>{t('{price} flies, {refund} come back', { price: FLIES.pack, refund: FLIES.refund })}</small>
+        <button class="btn btn-sm btn-go act" onclick={() => go('/claim')}>{t('Open it')}</button>
       </div>
     {:else if S.member}
       <div class="box">
         <span class="ic">🎁</span>
-        <b class="h">Get another pack</b>
-        <small>You're {fmtFlies(need)} flies short</small>
-        <button class="btn btn-sm btn-go act" onclick={() => go('/invites')}>Invite to get flies</button>
+        <b class="h">{t('Get another pack')}</b>
+        <small>{t("You're {n} flies short", { n: fmtFlies(need) })}</small>
+        <button class="btn btn-sm btn-go act" onclick={() => go('/invites')}>{t('Invite to get flies')}</button>
       </div>
     {/if}
   </div>
@@ -96,9 +97,9 @@
   {#if cards.length === 0 && packs === 0 && giftCards.length === 0}
     <div class="none">
       <p>🫙</p>
-      <h3>Binder's empty.</h3>
-      <p class="sm">Invite people to earn packs.</p>
-      <button class="btn btn-go" onclick={() => go('/invites')}>My invite codes</button>
+      <h3>{t("Binder's empty.")}</h3>
+      <p class="sm">{t('Invite people to earn packs.')}</p>
+      <button class="btn btn-go" onclick={() => go('/invites')}>{t('My invite codes')}</button>
     </div>
   {:else}
     <div class="grid">
@@ -116,7 +117,7 @@
       {#each giftCards as g (g.id)}
         <div class="cell">
           <Card id={g.tokenId} w={148} dim onclick={() => go(`/gift?id=${g.id}`)} />
-          <span class="giftpill">🎁 gift link</span>
+          <span class="giftpill">🎁 {t('gift link')}</span>
         </div>
       {/each}
     </div>

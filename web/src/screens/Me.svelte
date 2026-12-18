@@ -6,10 +6,12 @@
   import { FLIES, RULES, S, badgeFliesEarned, badgeRows, deployment, fliesSpendable, fmtFlies, forgetWallet, owned, rebuildWallet, wallet } from '../lib/store.svelte'
   import { short, timeAgo } from '../lib/util'
   import { resetIntro } from '../lib/intro.svelte'
+  import { LANG, setLang, t } from '../lib/i18n.svelte'
 
   const m = $derived(S.member)
   const st = $derived(S.stats)
-  const address = $derived(S.wallet ? wallet().address : '')
+  // the demo binder has no real wallet behind it (dev only)
+  const address = $derived(S.wallet && !S.demo ? wallet().address : '')
   const fromInvites = $derived((m?.invitesUsed ?? 0) * FLIES.invite)
   const packsOpened = $derived(S.wallet?.cards.filter((c) => c.via === 'pack').length ?? 0)
   const badges = $derived(badgeRows())
@@ -33,23 +35,23 @@
   }
 </script>
 
-<Screen tabs title="Me">
+<Screen tabs title={t('Me')}>
   <!-- the top bar leaves X out on this page, it sits here with the website -->
-  <div class="soc"><Socials xText="follow us on X" webText="read more at warptoad.org" /></div>
+  <div class="soc"><Socials xText={t('follow us on X')} webText={t('read more at warptoad.org')} /></div>
 
   <div class="who panel">
     <span class="av">{S.wallet?.profile.avatar}</span>
     <div>
       <h2>{S.wallet?.profile.handle}</h2>
       <p class="sub">
-        {m?.joinedAt ? `joined ${timeAgo(m.joinedAt * 1000)}` : ''} · invited by {m ? short(m.invitedBy) : '?'}
+        {m?.joinedAt ? t('joined {when}', { when: timeAgo(m.joinedAt * 1000) }) : ''} · {t('invited by {who}', { who: m ? short(m.invitedBy) : '?' })}
       </p>
     </div>
     <span class="tier" class:t1={m?.tier === 'tier1'}>{m?.tier === 'tier1' ? 'TIER 1' : 'TIER 2'}</span>
   </div>
 
   <div class="stats">
-    {#each [['cards held', owned().length], ['flies', fmtFlies(fliesSpendable())], ['packs opened', packsOpened], ['swaps', S.wallet?.swaps.length ?? 0], ['friends in', m?.invitesUsed ?? 0]] as [l, v]}
+    {#each [[t('cards held'), owned().length], [t('flies'), fmtFlies(fliesSpendable())], [t('packs opened'), packsOpened], [t('swaps'), S.wallet?.swaps.length ?? 0], [t('friends in'), m?.invitesUsed ?? 0]] as [l, v]}
       <div class="stat">
         <b>{v}</b>
         <span>{l}</span>
@@ -57,36 +59,42 @@
     {/each}
   </div>
 
-  <p class="label sec">how you earn</p>
+  <p class="label sec">{t('how you earn')}</p>
   <div class="panel rules">
     <div class="rl hit">
-      <i>1</i><span>getting onboarded, enough for 1 pack</span><b>{FLIES.join} 🪰</b>
+      <i>1</i><span>{t('getting onboarded, enough for 1 pack')}</span><b>{FLIES.join} 🪰</b>
     </div>
     <div class="rl" class:hit={fromInvites > 0}>
-      <i>2</i><span>every friend who joins on your codes, {FLIES.invite} each</span>
+      <i>2</i><span>{t('every friend who joins on your codes, {n} each', { n: FLIES.invite })}</span>
       <b>+{fromInvites} 🪰</b>
     </div>
     <div class="rl hit">
-      <i>⟲</i><span>a pack costs {FLIES.pack}, the shop sends back</span><b>{FLIES.refund} 🪰</b>
+      <i>⟲</i><span>{t('a pack costs {n}, the shop sends back', { n: FLIES.pack })}</span><b>{FLIES.refund} 🪰</b>
     </div>
     <button class="rl link" class:hit={badgeFlies > 0} onclick={() => go('/badges')}>
-      <i>🏅</i><span>badges: collect cards and prove it, {badges.filter((b) => b.claimed).length} of {badges.length} so far</span>
+      <i>🏅</i><span>{t('badges: collect cards and prove it, {n} of {total} so far', { n: badges.filter((b) => b.claimed).length, total: badges.length })}</span>
       <b>+{badgeFlies} 🪰</b>
     </button>
     <div class="rl" class:hit={m?.surveyDone}>
-      <i>3</i><span>the survey side quest</span><b>{RULES.surveyInvites} codes</b>
+      <i>3</i><span>{t('the survey side quest')}</span><b>{t('{n} codes', { n: RULES.surveyInvites })}</b>
     </div>
     <button class="rl link" onclick={() => (resetIntro(), go('/collection'))}>
-      <i>?</i><span>how swaptoad works, the short tour</span><b>›</b>
+      <i>?</i><span>{t('how swaptoad works, the short tour')}</span><b>›</b>
     </button>
   </div>
 
-  <p class="label sec">the event</p>
+  <p class="label sec">{t('language')}</p>
+  <div class="panel lang" role="group" aria-label={t('language')}>
+    <button class="btn btn-sm" class:btn-go={LANG.code === 'en'} aria-pressed={LANG.code === 'en'} onclick={() => setLang('en')}>EN</button>
+    <button class="btn btn-sm" class:btn-go={LANG.code === 'zh'} aria-pressed={LANG.code === 'zh'} onclick={() => setLang('zh')}>中文</button>
+  </div>
+
+  <p class="label sec">{t('the event')}</p>
   {#if S.wallet?.withdrawnTo}
     <div class="panel ev done">
       <Icon n="check" size={20} />
       <div>
-        <b>Moved out</b>
+        <b>{t('Moved out')}</b>
         <small class="mono">{S.wallet.withdrawnTo}</small>
       </div>
     </div>
@@ -95,8 +103,8 @@
     <button class="panel ev act" onclick={() => go('/withdraw')}>
       <Icon n="wallet" size={22} />
       <div>
-        <b>Event's over. Take your toads</b>
-        <small>Move them to a fresh address and cut the trail.</small>
+        <b>{t("Event's over. Take your toads")}</b>
+        <small>{t('Move them to a fresh address and cut the trail.')}</small>
       </div>
       <Icon n="right" size={20} />
     </button>
@@ -104,59 +112,68 @@
     <div class="panel ev">
       <span class="dot"></span>
       <div>
-        <b>Running</b>
+        <b>{t('Running')}</b>
         <small>
-          Fees are on us. {cutoff ? `Ends ${cutoff.toLocaleString()}` : ''}, then you can move everything to a clean wallet.
+          {cutoff ? t('Fees are on us. Ends {when}, then you can move everything to a clean wallet.', { when: cutoff.toLocaleString(LANG.code === 'zh' ? 'zh-CN' : undefined) }) : t('Fees are on us. Then you can move everything to a clean wallet.')}
         </small>
       </div>
     </div>
   {/if}
 
-  <p class="label sec">your wallet</p>
+  <p class="label sec">{t('your wallet')}</p>
   <div class="panel wal">
     <p class="addr mono">{address}</p>
     <p class="tiny">
-      This address only signs invites and gacha calls. Your cards never touch it, they sit in the pool as private notes.
+      {t('This address only signs invites and gacha calls. Your cards never touch it, they sit in the pool as private notes.')}
     </p>
     {#if showWords}
       <p class="words mono">{S.wallet?.mnemonic}</p>
-      <p class="tiny warn">Anyone with these words owns your toads. Write them down, don't screenshot them.</p>
+      <p class="tiny warn">{t("Anyone with these words owns your toads. Write them down, don't screenshot them.")}</p>
       <div class="row">
-        <button class="btn btn-sm" onclick={copyWords}><Icon n={copied ? 'check' : 'copy'} size={16} /> {copied ? 'Copied' : 'Copy'}</button>
-        <button class="btn btn-sm" onclick={() => (showWords = false)}><Icon n="eyeoff" size={16} /> Hide</button>
+        <button class="btn btn-sm" onclick={copyWords}><Icon n={copied ? 'check' : 'copy'} size={16} /> {copied ? t('Copied') : t('Copy')}</button>
+        <button class="btn btn-sm" onclick={() => (showWords = false)}><Icon n="eyeoff" size={16} /> {t('Hide')}</button>
       </div>
     {:else}
-      <button class="btn btn-sm" onclick={() => (showWords = true)}><Icon n="eye" size={16} /> Show my 12 words</button>
+      <button class="btn btn-sm" onclick={() => (showWords = true)}><Icon n="eye" size={16} /> {t('Show my 12 words')}</button>
     {/if}
-    <p class="tiny">Binder shows a card you already traded or gave away, or misses one? This checks every card against the chain.</p>
+    <p class="tiny">{t('Binder shows a card you already traded or gave away, or misses one? This checks every card against the chain.')}</p>
     <button class="btn btn-sm" onclick={sync} disabled={syncing}>
-      <Icon n="refresh" size={16} /> {syncing ? 'Checking the chain' : 'Resync with the chain'}
+      <Icon n="refresh" size={16} /> {syncing ? t('Checking the chain') : t('Resync with the chain')}
     </button>
   </div>
 
   <div class="foot">
     <p class="disc">
-      <b>{deployment.chainId === 31337 ? 'Local test build.' : 'Testnet demo.'}</b> Proofs are real, made on this phone{S.lastProofMs ? `, the last one took ${(S.lastProofMs / 1000).toFixed(1)}s` : ''}
-      {S.isolated ? '(multi-threaded)' : '(single-threaded)'}.
-      {deployment.chainId === 31337 ? 'The chain is a hardhat node on the laptop.' : 'Everything runs on Sepolia, gas is on us.'}
+      <b>{deployment.chainId === 31337 ? t('Local test build.') : t('Testnet demo.')}</b>
+      {S.lastProofMs ? t('Proofs are real, made on this phone, the last one took {s}s', { s: (S.lastProofMs / 1000).toFixed(1) }) : t('Proofs are real, made on this phone')}
+      {S.isolated ? t('(multi-threaded).') : t('(single-threaded).')}
+      {deployment.chainId === 31337 ? t('The chain is a hardhat node on the laptop.') : t('Everything runs on Sepolia, gas is on us.')}
     </p>
     {#if confirmReset}
       <div class="conf">
-        <span>Forget this wallet? Without your 12 words the cards are gone for good.</span>
+        <span>{t('Forget this wallet? Without your 12 words the cards are gone for good.')}</span>
         <button class="btn btn-sm btn-hot" onclick={() => { forgetWallet(); go('/gate', { replace: true }) }}>
-          Yes, forget it
+          {t('Yes, forget it')}
         </button>
-        <button class="btn btn-sm" onclick={() => (confirmReset = false)}>No</button>
+        <button class="btn btn-sm" onclick={() => (confirmReset = false)}>{t('No')}</button>
       </div>
     {:else}
       <button class="btn btn-sm" onclick={() => (confirmReset = true)}>
-        <Icon n="trash" size={16} /> Forget wallet on this phone
+        <Icon n="trash" size={16} /> {t('Forget wallet on this phone')}
       </button>
     {/if}
   </div>
 </Screen>
 
 <style>
+  .lang {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.6rem;
+  }
+  .lang .btn {
+    flex: 1;
+  }
   .soc {
     margin-bottom: 1rem;
   }

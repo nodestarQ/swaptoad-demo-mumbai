@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.svelte'
   // the Flies coin: a gold disc with a fly on it. `size` in px, the emoji scales with it
   let { size = 20 }: { size?: number } = $props()
 </script>
 
-<span class="coin" style="--s:{size}px" aria-label="Flies">🪰</span>
+<span class="coin" style="--s:{size}px" aria-label={t('Flies')}>🪰</span>
 
 <style>
   .coin {

@@ -3,6 +3,7 @@
   import { RARITY, artOf, cardOf } from '../lib/pool'
   import { hold, release, track } from '../lib/tilt'
   import { holo } from '../lib/holo'
+  import { t } from '../lib/i18n.svelte'
 
   let {
     id,
@@ -112,7 +113,7 @@
         {#if showBox}
           <div class="plate box">
             {#if ultra}<canvas class="holo" use:holo={{ seed: id }}></canvas>{/if}
-            <p class="sub">{def.subtitle}</p>
+            <p class="sub">{t(def.subtitle)}</p>
             <div class="foot mono">
               <span>{no}/032 · {meta.label[0]}</span>
               <span>#{String(id).padStart(4, '0')}</span>
@@ -122,7 +123,7 @@
       </div>
     {/if}
 
-    {#if locked}<span class="lk">on offer</span>{/if}
+    {#if locked}<span class="lk">{t('on offer')}</span>{/if}
   </div>
   {#if selected}<span class="tick"><Icon n="check" size={15} w={3} /></span>{/if}
 </svelte:element>

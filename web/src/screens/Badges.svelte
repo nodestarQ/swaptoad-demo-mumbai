@@ -4,6 +4,13 @@
   import Burst from '../components/Burst.svelte'
   import { S, badgeFliesEarned, badgeRows, claimBadge } from '../lib/store.svelte'
   import { buzz } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
+
+  /** the weekly goal carries the design's name, which stays English: `Get a "Burner Wallet" card` */
+  function goal(b: { goal: string; until?: number }): string {
+    const name = b.until ? /"(.+)"/.exec(b.goal)?.[1] : undefined
+    return name ? t('Get a "{name}" card', { name }) : t(b.goal)
+  }
 
   const rows = $derived(badgeRows())
   const got = $derived(rows.filter((r) => r.claimed))
@@ -11,7 +18,7 @@
   /** "3d left", "5h left" */
   function left(until: number): string {
     const h = Math.max(0, Math.floor((until - Date.now()) / 3_600_000))
-    return h >= 24 ? `${Math.floor(h / 24)}d left` : `${h}h left`
+    return h >= 24 ? t('{n}d left', { n: Math.floor(h / 24) }) : t('{n}h left', { n: h })
   }
   // ready first, then the ones closest to done, the earned ones last
   const order = $derived(
@@ -32,16 +39,16 @@
   }
 </script>
 
-<Screen showBack backTo="/collection" title="Badges" sub="Collect cards, prove it, get flies. Your phone proves it, the server never learns which cards.">
+<Screen showBack backTo="/collection" title={t('Badges')} sub={t('Collect cards, prove it, get flies. Your phone proves it, the server never learns which cards.')}>
   <div class="sum panel">
     <div>
       <b>{got.length}<span>/{rows.length}</span></b>
-      <small>badges</small>
+      <small>{t('badges')}</small>
     </div>
     <div class="earned">
       <FlyCoin size={26} />
       <b>{earned}</b>
-      <small>flies earned</small>
+      <small>{t('flies earned')}</small>
     </div>
   </div>
 
@@ -52,9 +59,9 @@
         {#if popped === r.badge.id}<Burst emoji={[r.badge.emoji, '🪰', '✨']} n={14} />{/if}
         <span class="em" aria-hidden="true">{r.badge.emoji}</span>
         <div class="txt">
-          <b>{r.badge.name}</b>
-          <small>{r.badge.goal}</small>
-          {#if r.badge.until && !r.claimed}<small class="week">new one every Monday · {left(r.badge.until)}</small>{/if}
+          <b>{t(r.badge.name)}</b>
+          <small>{goal(r.badge)}</small>
+          {#if r.badge.until && !r.claimed}<small class="week">{t('new one every Monday')} · {left(r.badge.until)}</small>{/if}
           {#if !r.claimed && !ready}
             <div class="bar" role="progressbar" aria-valuemin={0} aria-valuemax={r.need} aria-valuenow={r.have}>
               <i style="width:{(100 * r.have) / r.need}%"></i>
@@ -65,7 +72,7 @@
         {#if r.claimed}
           <span class="done">✓ +{r.badge.flies}</span>
         {:else if ready}
-          <button class="btn btn-sm btn-go claim" disabled={!!S.busy || S.demo} onclick={() => claim(r.badge.id)}>Claim +{r.badge.flies} 🪰</button>
+          <button class="btn btn-sm btn-go claim" disabled={!!S.busy || S.demo} onclick={() => claim(r.badge.id)}>{t('Claim +{n}', { n: r.badge.flies })} 🪰</button>
         {:else}
           <span class="fl">+{r.badge.flies} 🪰</span>
         {/if}
@@ -74,9 +81,9 @@
   </div>
 
   <p class="fine">
-    Every card that was ever in your binder counts, also the ones you swapped or sent away. Every swap brings you closer. A full set is standard, foil and ultra foil of one
-    design, or foil, ultra foil and full art. A badge pays once per wallet. Claiming takes one proof, like opening a
-    pack.
+    {t(
+      'Every card that was ever in your binder counts, also the ones you swapped or sent away. Every swap brings you closer. A full set is standard, foil and ultra foil of one design, or foil, ultra foil and full art. A badge pays once per wallet. Claiming takes one proof, like opening a pack.',
+    )}
   </p>
 </Screen>
 

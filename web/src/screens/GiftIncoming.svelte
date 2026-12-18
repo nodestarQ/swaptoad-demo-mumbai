@@ -5,6 +5,7 @@
   import { go } from '../lib/router.svelte'
   import { fmtFlies, humanize, run, wallet } from '../lib/store.svelte'
   import { buzz } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   // a gift link: what's inside, then one proof to make it ours
   let { payload }: { payload: string } = $props()
@@ -21,10 +22,10 @@
       .catch((e) => (bad = humanize(e)))
   })
 
-  const what = $derived(info ? (info.gift.flies > 0n ? `${fmtFlies(info.gift.flies)} flies` : `card #${info.gift.tokenId}`) : '')
+  const what = $derived(info ? (info.gift.flies > 0n ? t('{n} flies', { n: fmtFlies(info.gift.flies) }) : t('card #{id}', { id: info.gift.tokenId })) : '')
 
   async function claim() {
-    const got = await run('Opening the gift', 'one proof, then it is in your binder', () => wallet().claimGift(payload), true)
+    const got = await run(t('Opening the gift'), t('one proof, then it is in your binder'), () => wallet().claimGift(payload), true)
     if (got) {
       buzz([30, 50, 90])
       done = true
@@ -32,27 +33,27 @@
   }
 </script>
 
-<Screen showBack backTo="/collection" title={done ? 'All yours' : 'A gift'}>
+<Screen showBack backTo="/collection" title={done ? t('All yours') : t('A gift')}>
   {#if bad}
-    <p class="sm">That link didn't make sense. Ask them to send it again.</p>
+    <p class="sm">{t("That link didn't make sense. Ask them to send it again.")}</p>
   {:else if !info}
-    <p class="sm">Unwrapping…</p>
+    <p class="sm">{t('Unwrapping…')}</p>
   {:else}
     <div class="mid">
       {#if done}<Burst emoji={['🎁', '✨', '💚']} n={16} />{/if}
-      <p class="label">{info.gift.from.avatar} {info.gift.from.handle} {done ? 'gave you' : 'sends you'}</p>
+      <p class="label">{done ? t('{who} gave you', { who: `${info.gift.from.avatar} ${info.gift.from.handle}` }) : t('{who} sends you', { who: `${info.gift.from.avatar} ${info.gift.from.handle}` })}</p>
       <Side tokenId={info.gift.tokenId} flies={info.gift.flies > 0n ? info.gift.flies : undefined} w={200} />
       {#if done}
-        <button class="btn btn-lg btn-go w" onclick={() => go('/collection')}>To my binder</button>
+        <button class="btn btn-lg btn-go w" onclick={() => go('/collection')}>{t('To my binder')}</button>
       {:else if !info.exists}
-        <p class="sm">This gift isn't in this event's pool.</p>
+        <p class="sm">{t("This gift isn't in this event's pool.")}</p>
       {:else if info.claimed}
-        <p class="sm">Someone already opened this one.</p>
+        <p class="sm">{t('Someone already opened this one.')}</p>
       {:else}
         <p class="sm">
-          {info.mine ? `This is your own gift. Opening it takes the ${what} back.` : `Nothing to give in return. Nobody else learns who gave you ${what}.`}
+          {info.mine ? t('This is your own gift. Opening it takes the {what} back.', { what }) : t('Nothing to give in return. Nobody else learns who gave you {what}.', { what })}
         </p>
-        <button class="btn btn-lg btn-go w" onclick={claim}>{info.mine ? 'Take it back' : 'Open it 🎁'}</button>
+        <button class="btn btn-lg btn-go w" onclick={claim}>{info.mine ? t('Take it back') : t('Open it 🎁')}</button>
       {/if}
     </div>
   {/if}

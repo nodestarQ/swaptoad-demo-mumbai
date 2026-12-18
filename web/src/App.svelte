@@ -10,6 +10,7 @@
   import Busy from './components/Busy.svelte'
   import Intro from './components/Intro.svelte'
   import { INTRO } from './lib/intro.svelte'
+  import { t } from './lib/i18n.svelte'
 
   import Gate from './screens/Gate.svelte'
   import Join from './screens/Join.svelte'
@@ -136,12 +137,12 @@
       resync(true).then(inbox)
     })
     // a phone in the pocket asks nothing: every read goes through the relayer's share of a free RPC plan
-    const t = setInterval(() => document.hidden || (refresh(), inbox()), 15_000)
+    const timer = setInterval(() => document.hidden || (refresh(), inbox()), 15_000)
     // back from the pocket: fresh numbers right away
     const back = () => document.hidden || (refresh(), inbox())
     document.addEventListener('visibilitychange', back)
     return () => {
-      clearInterval(t)
+      clearInterval(timer)
       document.removeEventListener('visibilitychange', back)
     }
   })
@@ -150,23 +151,23 @@
   async function inbox() {
     if (S.scan || S.demo || !S.member || S.member.tier === 'none') return
     const got = await checkInbox()
-    if (got.flies > 0n) toast(`+${fmtFlies(got.flies)} 🪰 sent to your toad address`)
-    for (const id of got.cards) toast(`${cardOf(id).name} #${id} was sent to you`)
+    if (got.flies > 0n) toast(t('+{n} 🪰 sent to your toad address', { n: fmtFlies(got.flies) }))
+    for (const id of got.cards) toast(t('{card} #{id} was sent to you', { card: cardOf(id).name, id }))
   }
 
   // maker side: someone may fill one of our offers while we look at anything
   $effect(() => {
     // one check at a time: on a slow moment they'd pile up and make it slower
     let checking = false
-    const t = setInterval(async () => {
+    const timer = setInterval(async () => {
       if (checking || document.hidden || !waiting()) return
       checking = true
       const { swaps, flies, gifts } = await checkFills().finally(() => (checking = false))
-      for (const s of swaps) toast(s.gotFlies ? `Swapped! You got ${fmtFlies(BigInt(s.gotFlies))} 🪰` : `Swapped! You got ${cardOf(s.got).name} #${s.got}`)
-      if (flies > 0n) toast(`+${fmtFlies(flies)} 🪰 came in`)
-      for (const g of gifts) toast(`Your gift ${g.flies ? `of ${fmtFlies(BigInt(g.flies))} 🪰` : `#${g.tokenId}`} was opened 🎁`)
+      for (const s of swaps) toast(s.gotFlies ? t('Swapped! You got {n} 🪰', { n: fmtFlies(BigInt(s.gotFlies)) }) : t('Swapped! You got {card} #{id}', { card: cardOf(s.got).name, id: s.got }))
+      if (flies > 0n) toast(t('+{n} 🪰 came in', { n: fmtFlies(flies) }))
+      for (const g of gifts) toast(g.flies ? t('Your gift of {n} 🪰 was opened 🎁', { n: fmtFlies(BigInt(g.flies)) }) : t('Your gift #{id} was opened 🎁', { id: g.tokenId }))
     }, 5000)
-    return () => clearInterval(t)
+    return () => clearInterval(timer)
   })
 
   $effect(() => {
@@ -294,14 +295,14 @@
     {#if U.maintenance && U.maintenance !== dismissed}
       <div class="notice warn a-pop" role="status">
         <span>🛠️</span>
-        <p>{U.maintenance}</p>
+        <p>{t(U.maintenance)}</p>
         <button class="btn btn-sm" onclick={() => (dismissed = U.maintenance)}>OK</button>
       </div>
     {:else if U.newVersion && !S.busy && !S.scan}
       <div class="notice a-pop" role="status">
         <span>✨</span>
-        <p>There's a new version of swaptoad.</p>
-        <button class="btn btn-sm btn-go" onclick={() => location.reload()}>Reload</button>
+        <p>{t("There's a new version of swaptoad.")}</p>
+        <button class="btn btn-sm btn-go" onclick={() => location.reload()}>{t('Reload')}</button>
       </div>
     {/if}
     <!-- the binder rebuilding itself: shows it's working, blocks nothing -->
@@ -309,7 +310,7 @@
       <div class="scan a-pop" role="status">
         <span class="mag">🔎</span>
         <div class="txt">
-          <b>Checking the chain for your cards</b>
+          <b>{t('Checking the chain for your cards')}</b>
           <small>{S.scan.label} · {Math.round(S.scan.pct * 100)}%</small>
           <div class="track"><i style="width:{Math.round(S.scan.pct * 100)}%"></i></div>
         </div>

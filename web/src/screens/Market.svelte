@@ -8,6 +8,7 @@
   import { S, fliesSpendable, marketList, marketPeek, owned, wallet } from '../lib/store.svelte'
   import { cardOf, VARIANT } from '../lib/pool'
   import { idMatches, timeAgo } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   let listings = $state<MarketListing[] | null>(null)
   let failed = $state(false)
@@ -25,8 +26,8 @@
   }
   $effect(() => {
     load()
-    const t = setInterval(load, 10_000)
-    return () => clearInterval(t)
+    const timer = setInterval(load, 10_000)
+    return () => clearInterval(timer)
   })
 
   // a bid: the maker locked Flies and wants a card. Otherwise the maker gives a card, for a card or for Flies
@@ -65,22 +66,22 @@
   const id4 = (id: number) => `#${String(id).padStart(4, '0')}`
 </script>
 
-<Screen tabs title="Market" sub="Offers anyone here can take. Nobody's name is on them.">
+<Screen tabs title={t('Market')} sub={t("Offers anyone here can take. Nobody's name is on them.")}>
   <div class="filters no-bar">
-    <button class="chip" class:on={kind === 'all'} onclick={() => (kind = 'all')}>All</button>
-    <button class="chip" class:on={kind === 'sale'} onclick={() => (kind = 'sale')}>Cards on offer</button>
-    <button class="chip" class:on={kind === 'bid'} onclick={() => (kind = 'bid')}>Bids</button>
+    <button class="chip" class:on={kind === 'all'} onclick={() => (kind = 'all')}>{t('All')}</button>
+    <button class="chip" class:on={kind === 'sale'} onclick={() => (kind = 'sale')}>{t('Cards on offer')}</button>
+    <button class="chip" class:on={kind === 'bid'} onclick={() => (kind = 'bid')}>{t('Bids')}</button>
     <button class="chip" class:on={canTakeOnly} onclick={() => (canTakeOnly = !canTakeOnly)}>
-      {#if canTakeOnly}<Icon n="check" size={14} />{/if} I can take it
+      {#if canTakeOnly}<Icon n="check" size={14} />{/if} {t('I can take it')}
     </button>
   </div>
-  <input class="field search" bind:value={typed} placeholder="name or number" />
+  <input class="field search" bind:value={typed} placeholder={t('name or number')} />
 
   {#if listings === null}
-    <p class="hint">{failed ? "Can't reach the market right now, trying again." : 'Looking…'}</p>
+    <p class="hint">{failed ? t("Can't reach the market right now, trying again.") : t('Looking…')}</p>
   {:else if shownRows.length === 0}
     <p class="hint">
-      {listings.length === 0 ? 'Nothing on the market yet. Make an offer and switch on "put it on the market".' : 'Nothing matches.'}
+      {listings.length === 0 ? t('Nothing on the market yet. Make an offer and switch on "put it on the market".') : t('Nothing matches.')}
     </p>
   {:else}
     <div class="grid">
@@ -89,17 +90,17 @@
         <button class="tile panel" class:mine={r.mine} onclick={() => open(r)}>
           <Card id={r.shown} w={104} />
           <b class="name">{def.name}</b>
-          <span class="mono sm">{id4(r.shown)} · {VARIANT[def.variant].label}</span>
+          <span class="mono sm">{id4(r.shown)} · {t(VARIANT[def.variant].label)}</span>
           {#if r.bid}
-            <span class="ask">wanted, pays</span>
+            <span class="ask">{t('wanted, pays')}</span>
             <Side tokenId={0} flies={r.offer.listingFlies} w={40} />
           {:else}
-            <span class="ask">for</span>
+            <span class="ask">{t('for')}</span>
             <Side tokenId={r.offer.paymentTokenId} flies={r.offer.paymentFlies} w={40} />
           {/if}
           <span class="tags">
-            {#if r.mine}<span class="tag you">yours</span>{:else if r.canTake}<span class="tag ok">you can take it</span>{/if}
-            {#if r.l.busy && !r.mine}<span class="tag busy">someone's going for it</span>{/if}
+            {#if r.mine}<span class="tag you">{t('yours')}</span>{:else if r.canTake}<span class="tag ok">{t('you can take it')}</span>{/if}
+            {#if r.l.busy && !r.mine}<span class="tag busy">{t("someone's going for it")}</span>{/if}
           </span>
           <span class="when">{timeAgo(r.l.postedAt)}</span>
         </button>

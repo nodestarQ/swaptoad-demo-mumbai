@@ -24,6 +24,7 @@
   } from '../lib/store.svelte'
   import { RARITY, cardOf } from '../lib/pool'
   import { buzz } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   // /send/<toad address> from a scanned QR or a shared link, /send?card=<id> from a card's page
   let typed = $state(seg()[1] ?? '')
@@ -63,18 +64,18 @@
 
   // the button says what's missing, then what it does
   const cta = $derived.by((): { label: string; ok: boolean } => {
-    if (looking) return { label: 'Looking up their address…', ok: false }
+    if (looking) return { label: t('Looking up their address…'), ok: false }
     if (!card) {
-      if (balance === 0n && cards.length === 0) return { label: 'Nothing to send yet', ok: false }
-      if (wei === null) return { label: 'Enter an amount', ok: false }
-      if (wei > balance) return { label: 'Not enough flies', ok: false }
+      if (balance === 0n && cards.length === 0) return { label: t('Nothing to send yet'), ok: false }
+      if (wei === null) return { label: t('Enter an amount'), ok: false }
+      if (wei > balance) return { label: t('Not enough flies'), ok: false }
     }
-    const thing = card ? def!.name : `${fmtFlies(wei!)} flies`
-    if (how === 'link') return { label: `Wrap ${thing} in a link 🎁`, ok: true }
-    if (!typed.trim()) return { label: 'Enter their address', ok: false }
-    if (!address) return { label: 'Check the address', ok: false }
-    if (address === mine) return { label: "That's your own address", ok: false }
-    return { label: `Send ${thing}`, ok: true }
+    const thing = card ? def!.name : t('{n} flies', { n: fmtFlies(wei!) })
+    if (how === 'link') return { label: t('Wrap {thing} in a link 🎁', { thing }), ok: true }
+    if (!typed.trim()) return { label: t('Enter their address'), ok: false }
+    if (!address) return { label: t('Check the address'), ok: false }
+    if (address === mine) return { label: t("That's your own address"), ok: false }
+    return { label: t('Send {thing}', { thing }), ok: true }
   })
 
   function pick(id: string) {
@@ -94,13 +95,13 @@
       typed = (await navigator.clipboard.readText()).trim()
       err = ''
     } catch {
-      err = "Couldn't read the clipboard. Long-press the field to paste."
+      err = t("Couldn't read the clipboard. Long-press the field to paste.")
     }
   }
 
   function scanned(text: string) {
     if (!addressFrom(text)) {
-      err = "That's not a toad address."
+      err = t("That's not a toad address.")
       return
     }
     typed = text
@@ -122,19 +123,19 @@
     } finally {
       looking = false
     }
-    if (!to) return void (err = "That address isn't set up yet. Ask them to open Receive in their app once.")
+    if (!to) return void (err = t("That address isn't set up yet. Ask them to open Receive in their app once."))
     const ok = c ? await sendCardToAddress(to, c.id) : await sendToAddress(to, wei!)
     if (!ok) return
     buzz([20, 40, 60])
-    toast(c ? `Sent ${cardOf(c.tokenId).name} ${id4(c.tokenId)}` : `Sent ${fmtFlies(wei!)} 🪰`)
+    toast(c ? t('Sent {card}', { card: `${cardOf(c.tokenId).name} ${id4(c.tokenId)}` }) : t('Sent {n} 🪰', { n: fmtFlies(wei!) }))
     go('/collection', { replace: true })
   }
 
   async function asLink() {
     const c = card
     const rec = await run(
-      'Wrapping the gift',
-      'one proof, then only the link can open it',
+      t('Wrapping the gift'),
+      t('one proof, then only the link can open it'),
       () => (c ? wallet().giftCard(c.id) : wallet().giftFlies(wei!)),
       true,
     )
@@ -151,40 +152,40 @@
 </script>
 
 {#snippet receive()}
-  <button class="btn btn-sm" onclick={() => go('/receive')}><Icon n="qr" size={16} /> Receive</button>
+  <button class="btn btn-sm" onclick={() => go('/receive')}><Icon n="qr" size={16} /> {t('Receive')}</button>
 {/snippet}
 
-<Screen tabs title="Send" right={receive}>
+<Screen tabs title={t('Send')} right={receive}>
   <div class="seg" role="tablist">
-    <button role="tab" class:on={how === 'address'} aria-selected={how === 'address'} onclick={() => (how = 'address')}>To an address</button>
-    <button role="tab" class:on={how === 'link'} aria-selected={how === 'link'} onclick={() => (how = 'link')}>As a gift link</button>
+    <button role="tab" class:on={how === 'address'} aria-selected={how === 'address'} onclick={() => (how = 'address')}>{t('To an address')}</button>
+    <button role="tab" class:on={how === 'link'} aria-selected={how === 'link'} onclick={() => (how = 'link')}>{t('As a gift link')}</button>
   </div>
 
   <div class="stack">
     <div class="panel box">
-      <p class="label">you send</p>
+      <p class="label">{t('you send')}</p>
       <div class="main">
         {#if card && def}
           <div class="thing">
             <b>{def.name}</b>
-            <small><i style="background:{RARITY[def.rarity].color}"></i>{RARITY[def.rarity].label} · <span class="mono">{id4(card.tokenId)}</span></small>
+            <small><i style="background:{RARITY[def.rarity].color}"></i>{t(RARITY[def.rarity].label)} · <span class="mono">{id4(card.tokenId)}</span></small>
           </div>
         {:else}
-          <input class="amt" bind:value={amount} inputmode="decimal" placeholder="0" aria-label="How many flies" />
+          <input class="amt" bind:value={amount} inputmode="decimal" placeholder="0" aria-label={t('How many flies')} />
         {/if}
         <button class="token" onclick={() => (picking = true)}>
           {#if card}
-            <span class="mini"><Card id={card.tokenId} w={30} /></span> Card
+            <span class="mini"><Card id={card.tokenId} w={30} /></span> {t('Card')}
           {:else}
-            <FlyCoin size={24} /> Flies
+            <FlyCoin size={24} /> {t('Flies')}
           {/if}
           <Icon n="down" size={16} w={2.6} />
         </button>
       </div>
       {#if !card}
         <div class="foot">
-          <span class:bad={wei !== null && wei > balance}>Balance {fmtFlies(balance)}</span>
-          {#if balance > 0n}<button class="max" onclick={max}>Max</button>{/if}
+          <span class:bad={wei !== null && wei > balance}>{t('Balance {n}', { n: fmtFlies(balance) })}</span>
+          {#if balance > 0n}<button class="max" onclick={max}>{t('Max')}</button>{/if}
         </div>
       {/if}
     </div>
@@ -193,7 +194,7 @@
 
     {#if how === 'address'}
       <div class="panel box">
-        <p class="label">to</p>
+        <p class="label">{t('to')}</p>
         <textarea
           class="addr mono"
           bind:value={typed}
@@ -202,27 +203,27 @@
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
-          aria-label="Their toad address"
+          aria-label={t('Their toad address')}
         ></textarea>
         <div class="foot">
           {#if typed.trim() && !address}
-            <span class="bad">Not a toad address, check for a typo</span>
+            <span class="bad">{t('Not a toad address, check for a typo')}</span>
           {:else if address}
-            <span class="ok"><Icon n="check" size={14} w={3} /> Valid toad address</span>
+            <span class="ok"><Icon n="check" size={14} w={3} /> {t('Valid toad address')}</span>
           {:else}
-            <span>Their toad address</span>
+            <span>{t('Their toad address')}</span>
           {/if}
           <span class="tools">
-            <button class="max" onclick={paste}>Paste</button>
-            <button class="max" onclick={() => (scanning = true)} aria-label="Scan their code"><Icon n="scan" size={15} w={2.6} /></button>
+            <button class="max" onclick={paste}>{t('Paste')}</button>
+            <button class="max" onclick={() => (scanning = true)} aria-label={t('Scan their code')}><Icon n="scan" size={15} w={2.6} /></button>
           </span>
         </div>
       </div>
     {:else}
       <div class="panel box link">
-        <p class="label">to</p>
-        <p class="who"><span>🎁</span> Whoever opens the link first</p>
-        <p class="foot"><span>You can take it back until then.</span></p>
+        <p class="label">{t('to')}</p>
+        <p class="who"><span>🎁</span> {t('Whoever opens the link first')}</p>
+        <p class="foot"><span>{t('You can take it back until then.')}</span></p>
       </div>
     {/if}
   </div>
@@ -231,20 +232,20 @@
   <button class="btn btn-lg btn-go w" disabled={!cta.ok} onclick={send}>{cta.label}</button>
   <p class="fine">
     {how === 'address'
-      ? "It lands on their phone by itself. Nobody else sees who sent what to whom, and there's no taking it back."
-      : 'Nobody else sees who sent what to whom.'}
+      ? t("It lands on their phone by itself. Nobody else sees who sent what to whom, and there's no taking it back.")
+      : t('Nobody else sees who sent what to whom.')}
   </p>
 </Screen>
 
-<Sheet bind:open={picking} title="Send what?">
+<Sheet bind:open={picking} title={t('Send what?')}>
   <button class="row panel" class:sel={!card} onclick={() => pick('')}>
     <FlyCoin size={34} />
-    <span class="txt"><b>Flies</b><small>you have {fmtFlies(balance)}</small></span>
+    <span class="txt"><b>{t('Flies')}</b><small>{t('you have {n}', { n: fmtFlies(balance) })}</small></span>
     {#if !card}<Icon n="check" size={18} w={3} />{/if}
   </button>
-  <p class="label cardsh">your cards</p>
+  <p class="label cardsh">{t('your cards')}</p>
   {#if cards.length === 0}
-    <p class="fine">{lockedCount ? 'All your cards are on offer. Take one off the table first.' : 'No cards in your binder yet.'}</p>
+    <p class="fine">{lockedCount ? t('All your cards are on offer. Take one off the table first.') : t('No cards in your binder yet.')}</p>
   {:else}
     <div class="grid">
       {#each cards as c (c.id)}
@@ -254,13 +255,13 @@
         </div>
       {/each}
     </div>
-    {#if lockedCount}<p class="fine">{lockedCount} on offer, not shown. Take them off the table to send them.</p>{/if}
+    {#if lockedCount}<p class="fine">{t('{n} on offer, not shown. Take them off the table to send them.', { n: lockedCount })}</p>{/if}
   {/if}
 </Sheet>
 
-<Sheet bind:open={scanning} title="Scan their code">
+<Sheet bind:open={scanning} title={t('Scan their code')}>
   {#if scanning}
-    <Scanner onresult={scanned} hint="Point at their toad address." placeholder="paste their address" manualLabel="or paste their address" />
+    <Scanner onresult={scanned} hint={t('Point at their toad address.')} placeholder={t('paste their address')} manualLabel={t('or paste their address')} />
   {/if}
 </Sheet>
 

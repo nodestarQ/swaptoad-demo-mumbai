@@ -3,6 +3,7 @@
   import Qr from '../components/Qr.svelte'
   import { origin, registerAddress, toadAddress } from '../lib/store.svelte'
   import { buzz } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   const address = toadAddress()
   // a phone camera opens the app's send screen with it
@@ -36,7 +37,7 @@
 
   async function share() {
     try {
-      if (navigator.share) await navigator.share({ title: 'My toad address', text: address, url: link })
+      if (navigator.share) await navigator.share({ title: t('My toad address'), text: address, url: link })
       else await copy()
     } catch {
       /* closed the share sheet */
@@ -44,26 +45,23 @@
   }
 </script>
 
-<Screen showBack backTo="/send" title="Receive">
+<Screen showBack backTo="/send" title={t('Receive')}>
   <div class="mid">
     <Qr text={link} size={240} />
     <p class="addr mono">{address}</p>
     {#if status === 'setting'}
-      <p class="sm">Setting up your address…</p>
+      <p class="sm">{t('Setting up your address…')}</p>
     {:else if status === 'failed'}
-      <p class="warn">Couldn't set up your address just now. Nobody can send to it until this works.</p>
-      <button class="btn w" onclick={setUp}>Try again</button>
+      <p class="warn">{t("Couldn't set up your address just now. Nobody can send to it until this works.")}</p>
+      <button class="btn w" onclick={setUp}>{t('Try again')}</button>
     {/if}
-    <button class="btn btn-go w" onclick={share} disabled={status !== 'ready'}>Share my address</button>
-    <button class="btn w" onclick={copy} disabled={status !== 'ready'}>{copied ? 'Copied ✓' : 'Copy'}</button>
+    <button class="btn btn-go w" onclick={share} disabled={status !== 'ready'}>{t('Share my address')}</button>
+    <button class="btn w" onclick={copy} disabled={status !== 'ready'}>{copied ? t('Copied ✓') : t('Copy')}</button>
     <p class="sm">
-      Anyone with this address can send you flies. They show up here by themselves, you don't have to do anything.
-      Nobody else can see who sent what to whom.
+      {t("Anyone with this address can send you flies. They show up here by themselves, you don't have to do anything. Nobody else can see who sent what to whom.")}
     </p>
     <p class="sm pq">
-      The message that tells your phone about it is locked twice: with ML-KEM-768, a post-quantum scheme, and with
-      the usual elliptic curve encryption. Someone recording the chain today can't open it later with a quantum
-      computer.
+      {t("The message that tells your phone about it is locked twice: with ML-KEM-768, a post-quantum scheme, and with the usual elliptic curve encryption. Someone recording the chain today can't open it later with a quantum computer.")}
     </p>
   </div>
 </Screen>

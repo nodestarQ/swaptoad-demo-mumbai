@@ -6,6 +6,7 @@
   import { hold, motionAvailable, recenterMotion, release, startMotion, stopMotion, track } from '../lib/tilt'
   import { RARITY, VARIANT, cardOf } from '../lib/pool'
   import { buzz } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   // the card alone on the screen. swipe: a finger anywhere steers the tilt, not only on the card. motion: the
   // phone's sensor does, see lib/tilt.ts. A toggle switches between them where there is a sensor. Either way a tap
@@ -108,9 +109,9 @@
   onpointercancel={up}
   role="dialog"
   tabindex="-1"
-  aria-label="card close up"
+  aria-label={t('card close up')}
 >
-  <button class="bk" onclick={close} aria-label="back"><Icon n="left" size={22} w={2.6} /></button>
+  <button class="bk" onclick={close} aria-label={t('back')}><Icon n="left" size={22} w={2.6} /></button>
 
   <!-- the front leans by itself (Card.svelte). The back has no lean of its own, so while flipped the whole card leans -->
   <div class="card" class:on={flipped} style="width:{w}px" bind:this={cardEl} use:track>
@@ -122,15 +123,15 @@
             {@render back()}
           {:else}
             <div class="info">
-              <p class="label">swaptoad card</p>
+              <p class="label">{t('swaptoad card')}</p>
               <p class="nm">{def.name}</p>
               <dl>
-                <div><dt>design</dt><dd class="mono">{String(def.id).padStart(3, '0')}/032</dd></div>
-                <div><dt>rarity</dt><dd>{RARITY[def.rarity].label}</dd></div>
-                <div><dt>variant</dt><dd>{VARIANT[def.variant].label} · {def.serial} of {def.of}</dd></div>
-                <div><dt>token</dt><dd class="mono">Swaptoad #{id}</dd></div>
+                <div><dt>{t('design')}</dt><dd class="mono">{String(def.id).padStart(3, '0')}/032</dd></div>
+                <div><dt>{t('rarity')}</dt><dd>{t(RARITY[def.rarity].label)}</dd></div>
+                <div><dt>{t('variant')}</dt><dd>{t(VARIANT[def.variant].label)} · {t('{serial} of {of}', { serial: def.serial, of: def.of })}</dd></div>
+                <div><dt>{t('token')}</dt><dd class="mono">Swaptoad #{id}</dd></div>
               </dl>
-              <p class="warn">“{def.subtitle}”</p>
+              <p class="warn">“{t(def.subtitle)}”</p>
             </div>
           {/if}
           <i class="glare"></i>
@@ -141,23 +142,23 @@
 
   <div class="hint">
     {#if canMotion}
-      <div class="modes" role="radiogroup" aria-label="how to tilt">
+      <div class="modes" role="radiogroup" aria-label={t('how to tilt')}>
         <button role="radio" aria-checked={mode === 'touch'} class:on={mode === 'touch'} onclick={() => setMode('touch')}>
-          <Icon n="hand" size={15} /> swipe
+          <Icon n="hand" size={15} /> {t('swipe')}
         </button>
         <button role="radio" aria-checked={mode === 'motion'} class:on={mode === 'motion'} onclick={() => setMode('motion')}>
-          <Icon n="tilt" size={15} /> motion
+          <Icon n="tilt" size={15} /> {t('motion')}
         </button>
       </div>
     {/if}
     {#if failed}
-      <p>This phone didn't let us read its motion sensor.</p>
+      <p>{t("This phone didn't let us read its motion sensor.")}</p>
     {:else if mode === 'touch'}
-      <p>drag anywhere to tilt it, tap the card to flip it</p>
+      <p>{t('drag anywhere to tilt it, tap the card to flip it')}</p>
     {:else}
       <p>
-        tilt your phone, tap the card to flip it ·
-        <button class="re" onclick={() => { recenterMotion(); buzz(10) }}>hold it like this</button>
+        {t('tilt your phone, tap the card to flip it')} ·
+        <button class="re" onclick={() => { recenterMotion(); buzz(10) }}>{t('hold it like this')}</button>
       </p>
     {/if}
   </div>

@@ -3,6 +3,7 @@
   import { go } from '../lib/router.svelte'
   import { AVATARS, FAKE_HANDLES, pick, buzz, short } from '../lib/util'
   import { RULES, S, createWallet, inspectInvite, type InviteCheck } from '../lib/store.svelte'
+  import { t } from '../lib/i18n.svelte'
 
   let { payload }: { payload: string } = $props()
 
@@ -25,34 +26,34 @@
 
 <Screen showBack backTo="/gate">
   {#if !check}
-    <div class="hero"><span class="stamp">checking the code…</span></div>
+    <div class="hero"><span class="stamp">{t('checking the code…')}</span></div>
   {:else if !check.ok}
     <div class="hero">
-      <span class="stamp bad a-shake">no luck</span>
-      <h1>Hmm.</h1>
+      <span class="stamp bad a-shake">{t('no luck')}</span>
+      <h1>{t('Hmm.')}</h1>
       <p class="why">{check.why}</p>
-      <button class="btn" onclick={() => go('/gate')}>Scan another code</button>
+      <button class="btn" onclick={() => go('/gate')}>{t('Scan another code')}</button>
     </div>
   {:else}
     <div class="hero">
-      <span class="stamp a-wiggle">code looks good</span>
-      <h1>You're in.</h1>
+      <span class="stamp a-wiggle">{t('code looks good')}</span>
+      <h1>{t("You're in.")}</h1>
       <p class="code mono">
-        {check.staff ? 'from the staff desk' : `from ${short(check.inviter)}`}
+        {check.staff ? t('from the staff desk') : t('from {who}', { who: short(check.inviter) })}
       </p>
     </div>
 
     <div class="panel tier">
       <div class="badge" class:t1={check.tier === 'tier1'}>{check.tier === 'tier1' ? 'TIER 1' : 'TIER 2'}</div>
       <ul>
-        <li><b>1</b> toad pack right now</li>
-        {#if check.tier === 'tier1'}<li><b>{RULES.tier1Base}</b> invite codes to hand out</li>{/if}
-        <li><b>+1</b> pack for every {RULES.signupsPerPull} friends who join on your codes</li>
-        <li>a quick survey for <b>{RULES.surveyInvites}</b> more codes</li>
+        <li><b>1</b> {t('toad pack right now')}</li>
+        {#if check.tier === 'tier1'}<li><b>{RULES.tier1Base}</b> {t('invite codes to hand out')}</li>{/if}
+        <li><b>+1</b> {t('pack for every {n} friends who join on your codes', { n: RULES.signupsPerPull })}</li>
+        <li>{t('a quick survey for')} <b>{RULES.surveyInvites}</b> {t('more codes')}</li>
       </ul>
     </div>
 
-    <p class="label pk">pick your look</p>
+    <p class="label pk">{t('pick your look')}</p>
     <div class="avatars">
       {#each AVATARS as a}
         <button class="av" class:on={a === avatar} onclick={() => (avatar = a)}>{a}</button>
@@ -63,15 +64,15 @@
       class="field han"
       bind:value={handle}
       maxlength="14"
-      placeholder="your handle"
+      placeholder={t('your handle')}
       autocapitalize="off"
       autocomplete="off"
     />
     <p class="note">
-      Only shown to people you trade with. {S.wallet ? 'Uses the wallet already on this phone.' : 'A fresh wallet gets made on this phone.'}
+      {t('Only shown to people you trade with.')} {S.wallet ? t('Uses the wallet already on this phone.') : t('A fresh wallet gets made on this phone.')}
     </p>
 
-    <button class="btn btn-lg btn-go full" disabled={!ok} onclick={join}>Grab my pack</button>
+    <button class="btn btn-lg btn-go full" disabled={!ok} onclick={join}>{t('Grab my pack')}</button>
   {/if}
 </Screen>
 

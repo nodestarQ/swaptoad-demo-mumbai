@@ -3,6 +3,7 @@
   import { go } from '../lib/router.svelte'
   import { importWallet, rebuildWallet, refresh } from '../lib/store.svelte'
   import { AVATARS, pick } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   let words = $state('')
   let handle = $state('')
@@ -17,27 +18,27 @@
       // cards and Flies come back from the chain, the progress bar shows it
       rebuildWallet()
     } catch {
-      err = "Those words don't make a wallet. Check the spelling."
+      err = t("Those words don't make a wallet. Check the spelling.")
     }
   }
 </script>
 
-<Screen showBack backTo="/gate" title="Bring your wallet back">
-  <p class="lead">Type the 12 words you saved from the Me screen.</p>
-  <textarea class="field mono" rows="4" bind:value={words} placeholder="apple banana …" autocapitalize="off" spellcheck="false"
+<Screen showBack backTo="/gate" title={t('Bring your wallet back')}>
+  <p class="lead">{t('Type the 12 words you saved from the Me screen.')}</p>
+  <textarea class="field mono" rows="4" bind:value={words} placeholder={t('apple banana …')} autocapitalize="off" spellcheck="false"
   ></textarea>
-  <p class="cnt">{count} / 12 words</p>
-  <input class="field" bind:value={handle} maxlength="14" placeholder="your handle" autocapitalize="off" />
+  <p class="cnt">{t('{n} / 12 words', { n: count })}</p>
+  <input class="field" bind:value={handle} maxlength="14" placeholder={t('your handle')} autocapitalize="off" />
 
   <div class="panel heads">
     <p>
-      <b>Heads up:</b> your cards and flies come back from the chain, that takes a minute. Open gift links and offer codes
-      you made don't, make new ones.
+      <b>{t('Heads up:')}</b>
+      {t("your cards and flies come back from the chain, that takes a minute. Open gift links and offer codes you made don't, make new ones.")}
     </p>
   </div>
 
   {#if err}<p class="err a-shake">{err}</p>{/if}
-  <button class="btn btn-lg btn-go full" disabled={count !== 12} onclick={restore}>Restore</button>
+  <button class="btn btn-lg btn-go full" disabled={count !== 12} onclick={restore}>{t('Restore')}</button>
 </Screen>
 
 <style>

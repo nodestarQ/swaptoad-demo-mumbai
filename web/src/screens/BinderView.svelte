@@ -4,6 +4,7 @@
   import Card from '../components/Card.svelte'
   import { go } from '../lib/router.svelte'
   import { owned } from '../lib/store.svelte'
+  import { t } from '../lib/i18n.svelte'
 
   let { payload }: { payload: string } = $props()
 
@@ -17,18 +18,18 @@
   const mine = $derived(new Set(owned().map((c) => c.tokenId)))
 </script>
 
-<Screen showBack backTo="/trade" title={binder ? `${binder.avatar} ${binder.handle}` : 'Binder'} sub="Tap the one you want">
+<Screen showBack backTo="/trade" title={binder ? `${binder.avatar} ${binder.handle}` : t('Binder')} sub={t('Tap the one you want')}>
   {#if !binder}
-    <p class="bad">That binder code didn't read right.</p>
+    <p class="bad">{t("That binder code didn't read right.")}</p>
   {:else if binder.tokenIds.length === 0}
-    <p class="bad">Their binder is empty.</p>
+    <p class="bad">{t('Their binder is empty.')}</p>
   {:else}
     <div class="grid">
       {#each binder.tokenIds as id (id)}
         <Card {id} w={140} dim={mine.has(id)} onclick={() => go(`/trade/offer?want=${id}&from=${payload}`)} />
       {/each}
     </div>
-    <p class="sm">Faded ones you already have.</p>
+    <p class="sm">{t('Faded ones you already have.')}</p>
   {/if}
 </Screen>
 

@@ -3,13 +3,14 @@
   import jsQR from 'jsqr'
   import Icon from './Icon.svelte'
   import { cameraHelp } from '../lib/camerahelp'
+  import { t } from '../lib/i18n.svelte'
   import type { Snippet } from 'svelte'
 
   let {
     onresult,
     hint = '',
-    placeholder = 'paste the link',
-    manualLabel = 'or type the code',
+    placeholder = t('paste the link'),
+    manualLabel = t('or type the code'),
     demo,
   }: {
     onresult: (text: string) => void
@@ -104,7 +105,7 @@
     }
     const b = document.createElement('button')
     b.className = 'btn btn-sm btn-sun'
-    b.textContent = 'Allow camera'
+    b.textContent = t('Allow camera')
     el.append(b)
     el.addEventListener('stream', () => {
       if (!el.stream || gone) return
@@ -118,14 +119,13 @@
     return () => el.remove()
   })
 
-  const help = cameraHelp()
-  const MSG = {
-    blocked: canRecover
-      ? 'The camera is blocked. Tap below to allow it again, or paste the code.'
-      : help.steps,
-    none: 'No camera here. Paste or type the code below.',
-    slow: 'Waiting for camera access. Allow it in the browser prompt, or paste the code below.',
-  }
+  // functions of the language: a switch on the Me tab shows up here without a reload
+  const help = $derived(cameraHelp())
+  const MSG = $derived({
+    blocked: canRecover ? t('The camera is blocked. Tap below to allow it again, or paste the code.') : help.steps,
+    none: t('No camera here. Paste or type the code below.'),
+    slow: t('Waiting for camera access. Allow it in the browser prompt, or paste the code below.'),
+  })
 
   function tick() {
     raf = requestAnimationFrame(tick)
@@ -166,19 +166,19 @@
   {#if !live}
     <div class="off" role="status">
       <Icon n={why === 'blocked' || why === 'none' ? 'eyeoff' : 'camera'} size={30} />
-      <p>{why ? MSG[why] : 'Starting camera…'}</p>
+      <p>{why ? MSG[why] : t('Starting camera…')}</p>
       {#if why}
         <div class="row">
           {#if why === 'blocked' && canRecover}
             <div class="recover" bind:this={recover}></div>
           {:else if why !== 'none'}
             {#if why === 'blocked' && help.reload}
-              <button class="btn btn-sm btn-sun" onclick={() => location.reload()}>Reload</button>
+              <button class="btn btn-sm btn-sun" onclick={() => location.reload()}>{t('Reload')}</button>
             {:else}
-              <button class="btn btn-sm btn-sun" onclick={start}>Try again</button>
+              <button class="btn btn-sm btn-sun" onclick={start}>{t('Try again')}</button>
             {/if}
           {/if}
-          <button class="btn btn-sm" onclick={() => field?.focus()}>Paste instead</button>
+          <button class="btn btn-sm" onclick={() => field?.focus()}>{t('Paste instead')}</button>
         </div>
       {/if}
     </div>
@@ -197,7 +197,7 @@
     }}
   >
     <input class="field mono" bind:this={field} bind:value={typed} {placeholder} autocapitalize="off" spellcheck="false" autocomplete="off" />
-    <button class="btn btn-go" type="submit" disabled={!typed.trim()}>Go</button>
+    <button class="btn btn-go" type="submit" disabled={!typed.trim()}>{t('Go')}</button>
   </form>
 </div>
 

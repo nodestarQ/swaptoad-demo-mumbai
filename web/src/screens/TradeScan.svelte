@@ -4,6 +4,7 @@
   import Scanner from '../components/Scanner.svelte'
   import { go } from '../lib/router.svelte'
   import { addressFrom } from '../lib/store.svelte'
+  import { t } from '../lib/i18n.svelte'
 
   let err = $state('')
 
@@ -16,13 +17,13 @@
     if (gift) return go(`/g/${gift}`)
     const toad = addressFrom(text)
     if (toad) return go(`/send/${toad}`)
-    if (text.includes('#/join/')) return (err = "That's an invite code, you're already in.")
-    err = "That's not a trade code."
+    if (text.includes('#/join/')) return (err = t("That's an invite code, you're already in."))
+    err = t("That's not a trade code.")
   }
 </script>
 
-<Screen showBack backTo="/trade" title="Scan a code">
-  <Scanner onresult={take} hint="Point at their offer, their binder or a gift." placeholder="paste their link" manualLabel="or paste their link" />
+<Screen showBack backTo="/trade" title={t('Scan a code')}>
+  <Scanner onresult={take} hint={t('Point at their offer, their binder or a gift.')} placeholder={t('paste their link')} manualLabel={t('or paste their link')} />
   {#if err}<p class="err a-shake">{err}</p>{/if}
 </Screen>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.svelte'
   // where to follow and learn more. One place, so the links never drift apart between screens
   let {
     title = '',
@@ -17,7 +18,7 @@
           d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
         /></svg
       >
-      {xText}
+      {xText === 'follow @warptoad_xyz' ? t(xText) : xText}
     </a>
     <a class="btn btn-sm" href="https://warptoad.org" target="_blank" rel="noopener noreferrer">
       <img src="{import.meta.env.BASE_URL}warptoad.webp" alt="" /> {webText}

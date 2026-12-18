@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
-    "dev:phone": "PHONE=1 vite"
+    "dev:phone": "PHONE=1 vite",
+    "i18n": "node scripts/i18n-check.ts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.2.0",

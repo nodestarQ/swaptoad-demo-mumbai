@@ -21,8 +21,10 @@
   --color-rare: #3e8ef7;
   --color-epic: #9a5cf5;
 
-  --font-display: 'Fredoka', 'Nunito', ui-rounded, system-ui, sans-serif;
-  --font-body: 'Nunito', ui-rounded, system-ui, sans-serif;
+  --font-display: 'Fredoka', 'Nunito', ui-rounded, var(--font-cjk), system-ui, sans-serif;
+  --font-body: 'Nunito', ui-rounded, var(--font-cjk), system-ui, sans-serif;
+  /* Chinese glyphs: the Latin fonts above have none, the phone's own CJK font takes over per character */
+  --font-cjk: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Noto Sans CJK SC', 'Microsoft YaHei';
   --font-mono: 'DM Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
   --radius-tile: 18px;

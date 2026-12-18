@@ -8,6 +8,7 @@
   import { go } from '../lib/router.svelte'
   import { S, humanize, owned, toast, wallet } from '../lib/store.svelte'
   import { buzz } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   let addr = $state('')
   let freshWords = $state('')
@@ -46,61 +47,60 @@
   }
 </script>
 
-<Screen showBack backTo="/me" title="Take your toads">
+<Screen showBack backTo="/me" title={t('Take your toads')}>
   {#if step === 'pick'}
     {#if !open}
       <div class="panel warn">
         <Icon n="clock" size={18} />
-        <p>Withdrawals open when the event ends. Until then your toads stay in the pool.</p>
+        <p>{t('Withdrawals open when the event ends. Until then your toads stay in the pool.')}</p>
       </div>
     {/if}
     <p class="lead">
-      Every card leaves the pool as the real NFT, to an address you pick. Use one that has never touched this event
-      and the trail stops here. One proof per card.
+      {t('Every card leaves the pool as the real NFT, to an address you pick. Use one that has never touched this event and the trail stops here. One proof per card.')}
     </p>
 
     <div class="strip">
       {#each cards as c (c.id)}<Card id={c.tokenId} w={70} />{/each}
     </div>
-    <p class="cnt">{cards.length} {cards.length === 1 ? 'card' : 'cards'} to move</p>
+    <p class="cnt">{cards.length === 1 ? t('1 card to move') : t('{n} cards to move', { n: cards.length })}</p>
 
-    <p class="label sec">destination</p>
+    <p class="label sec">{t('destination')}</p>
     <input class="field mono ad" bind:value={addr} placeholder="0x…" autocapitalize="off" autocomplete="off" />
     <button class="btn btn-sm mk" onclick={fresh}>
-      <Icon n="sparkle" size={16} /> make me a fresh one
+      <Icon n="sparkle" size={16} /> {t('make me a fresh one')}
     </button>
     {#if freshWords}
       <div class="panel words">
-        <p class="label">the new wallet's 12 words</p>
+        <p class="label">{t("the new wallet's 12 words")}</p>
         <p class="mono">{freshWords}</p>
-        <p class="tiny">Write these down before you move anything. They're the only key to that address.</p>
+        <p class="tiny">{t("Write these down before you move anything. They're the only key to that address.")}</p>
       </div>
     {/if}
 
     <div class="panel warn">
       <Icon n="shield" size={18} />
-      <p>Reusing a wallet people already know is yours undoes the whole point.</p>
+      <p>{t('Reusing a wallet people already know is yours undoes the whole point.')}</p>
     </div>
 
     <button class="btn btn-lg btn-go w" disabled={!ok || cards.length === 0 || !open} onclick={move}>
-      Move {cards.length} out
+      {t('Move {n} out', { n: cards.length })}
     </button>
   {:else if step === 'moving'}
     <div class="mid">
       <div class="spin"></div>
-      <p class="big">Moving out… {done}/{total}</p>
-      <p class="sm mono">one proof per card, made on this phone</p>
+      <p class="big">{t('Moving out… {done}/{total}', { done, total })}</p>
+      <p class="sm mono">{t('one proof per card, made on this phone')}</p>
     </div>
   {:else}
     <div class="mid rel">
       <Burst emoji={['🐸', '✨', '🚪']} n={16} />
       <p class="em">🫥</p>
-      <p class="big">Gone quiet.</p>
+      <p class="big">{t('Gone quiet.')}</p>
       <p class="sm">
-        {done} {done === 1 ? 'toad' : 'toads'} now sit at an address nobody here has seen before.
+        {done === 1 ? t('1 toad now sits at an address nobody here has seen before.') : t('{n} toads now sit at an address nobody here has seen before.', { n: done })}
       </p>
       <p class="ad2 mono">{S.wallet?.withdrawnTo}</p>
-      <button class="btn btn-lg btn-go w" onclick={() => go('/me')}>Done</button>
+      <button class="btn btn-lg btn-go w" onclick={() => go('/me')}>{t('Done')}</button>
     </div>
   {/if}
 </Screen>

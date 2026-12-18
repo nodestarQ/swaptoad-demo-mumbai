@@ -6,6 +6,7 @@
   import { go, query } from '../lib/router.svelte'
   import { FLIES, S, fliesPending, fliesSpendable, fmtFlies, humanize, packsLeft, refresh, toast, wallet } from '../lib/store.svelte'
   import { short } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   // set when we came from an invite: the first pack is the join itself
   let invite = $state(query('invite'))
@@ -55,21 +56,21 @@
     invite={joining}
     canOpen={packs > 0}
     onopen={open}
-    cta={packs > 0 ? `swipe across the pack to rip it open for ${FLIES.pack} flies` : 'not enough flies right now'}
+    cta={packs > 0 ? t('swipe across the pack to rip it open for {n} flies', { n: FLIES.pack }) : t('not enough flies right now')}
   >
     {#snippet top()}
       {#if invite}
-        <p class="purse"><FlyCoin size={26} /><span>your welcome gift: <b>{FLIES.join} flies</b>, enough for this pack</span></p>
+        <p class="purse"><FlyCoin size={26} /><span>{t('your welcome gift:')} <b>{t('{n} flies', { n: FLIES.join })}</b>{t(', enough for this pack')}</span></p>
       {:else}
         <p class="purse">
           <FlyCoin size={26} />
-          <span><b>{fmtFlies(fliesSpendable())}</b> flies · a pack costs <b>{FLIES.pack}</b></span>
+          <span><b>{fmtFlies(fliesSpendable())}</b> {t('flies · a pack costs')} <b>{FLIES.pack}</b></span>
         </p>
       {/if}
     {/snippet}
     {#snippet below()}
       {#if packs <= 0 && S.member}
-        <button class="btn" onclick={() => go('/invites')}>Earn more flies</button>
+        <button class="btn" onclick={() => go('/invites')}>{t('Earn more flies')}</button>
       {/if}
     {/snippet}
     {#snippet after()}
@@ -77,21 +78,23 @@
         <div class="gain">
           <span class="coinpop"><FlyCoin size={34} /></span>
           <div>
-            <b>+{FLIES.refund} flies</b>
+            <b>{t('+{n} flies', { n: FLIES.refund })}</b>
             <small>
-              {welcome ? `${FLIES.join} welcome flies paid for this pack, ` : `${FLIES.pack} flies paid, `}{FLIES.refund} come back
-              {fliesPending() > 0n ? 'in a few seconds' : '· arrived'}
+              {welcome
+                ? t('{paid} welcome flies paid for this pack, {refund} come back', { paid: FLIES.join, refund: FLIES.refund })
+                : t('{paid} flies paid, {refund} come back', { paid: FLIES.pack, refund: FLIES.refund })}
+              {fliesPending() > 0n ? t('in a few seconds') : t('· arrived')}
             </small>
           </div>
         </div>
-        <p class="proof mono">note {short(got.id, 10, 6)}</p>
-        <p class="only">It went straight into the pool as a private note. Only this phone can spend it.</p>
+        <p class="proof mono">{t('note')} {short(got.id, 10, 6)}</p>
+        <p class="only">{t('It went straight into the pool as a private note. Only this phone can spend it.')}</p>
         <div class="acts">
           {#if packsLeft() > 0}
-            <button class="btn btn-lg btn-go" onclick={again}>Open another ({packsLeft()})</button>
-            <button class="btn" onclick={() => go('/collection')}>To my cards</button>
+            <button class="btn btn-lg btn-go" onclick={again}>{t('Open another ({n})', { n: packsLeft() })}</button>
+            <button class="btn" onclick={() => go('/collection')}>{t('To my cards')}</button>
           {:else}
-            <button class="btn btn-lg btn-go" onclick={() => go('/collection')}>To my cards</button>
+            <button class="btn btn-lg btn-go" onclick={() => go('/collection')}>{t('To my cards')}</button>
           {/if}
         </div>
       {/if}

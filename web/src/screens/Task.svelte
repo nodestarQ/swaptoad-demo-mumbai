@@ -7,6 +7,7 @@
   import { go } from '../lib/router.svelte'
   import { RULES, S, deployment, humanize, refresh, toast, wallet } from '../lib/store.svelte'
   import { buzz } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   // the side quest: SURVEY from the sdk, one question per screen. The answers go onchain with completeSurvey
   const Q = SURVEY.questions
@@ -121,38 +122,45 @@
       step = 'quiz'
     }
   }
+
+  // the answer goes onchain as at most 255 UTF-8 bytes (sdk/src/survey.ts): a Chinese character is 3, so 140 of them
+  // would be cut, maybe mid-character. Stop typing at the limit instead
+  const enc = new TextEncoder()
+  function fitBytes(v: string): string {
+    while (enc.encode(v).length > 255) v = Array.from(v).slice(0, -1).join('')
+    return v
+  }
 </script>
 
-<Screen showBack={step === 'intro' || step === 'done' || !!S.member?.surveyDone} backTo="/invites" title="Side quest">
+<Screen showBack={step === 'intro' || step === 'done' || !!S.member?.surveyDone} backTo="/invites" title={t('Side quest')}>
   {#if S.member?.surveyDone && step !== 'done'}
     <div class="mid">
       <p class="em">✅</p>
-      <p class="big">Already done.</p>
-      <p class="sm">You collected your {RULES.surveyInvites} bonus codes. Thanks for the answers!</p>
-      <button class="btn btn-go" onclick={() => go('/invites')}>My codes</button>
+      <p class="big">{t('Already done.')}</p>
+      <p class="sm">{t('You collected your {n} bonus codes. Thanks for the answers!', { n: RULES.surveyInvites })}</p>
+      <button class="btn btn-go" onclick={() => go('/invites')}>{t('My codes')}</button>
     </div>
   {:else if step === 'intro'}
     <div class="mid">
       <p class="em a-bob">📝</p>
-      <p class="big">{Q.length} quick questions.</p>
+      <p class="big">{t('{n} quick questions.', { n: Q.length })}</p>
       <p class="sm">
-        About 3 minutes, mostly tapping. Tell us what's missing in privacy tools and how private swaps feel. You unlock
-        <b>{RULES.surveyInvites} more invite codes</b>.
+        {t("About 3 minutes, mostly tapping. Tell us what's missing in privacy tools and how private swaps feel. You unlock")}
+        <b>{t('{n} more invite codes', { n: RULES.surveyInvites })}</b>{t('.')}
       </p>
       <div class="panel note">
-        <p class="label">heads up</p>
+        <p class="label">{t('heads up')}</p>
         <p>
-          Your answers go onchain with this event wallet, so anyone can read them, not only us. Nothing else about you
-          is in there. The wallet is a throwaway for the demo.
+          {t('Your answers go onchain with this event wallet, so anyone can read them, not only us. Nothing else about you is in there. The wallet is a throwaway for the demo.')}
         </p>
       </div>
       {#if draft}
-        <button class="btn btn-lg btn-go w" onclick={resume}>Continue at question {Math.min(draft.i, Q.length - 1) + 1}</button>
-        <button class="btn w" onclick={fresh}>Start over</button>
+        <button class="btn btn-lg btn-go w" onclick={resume}>{t('Continue at question {n}', { n: Math.min(draft.i, Q.length - 1) + 1 })}</button>
+        <button class="btn w" onclick={fresh}>{t('Start over')}</button>
       {:else}
-        <button class="btn btn-lg btn-go w" onclick={fresh}>Let's go</button>
+        <button class="btn btn-lg btn-go w" onclick={fresh}>{t("Let's go")}</button>
       {/if}
-      <p class="sm">You can stop any time, your answers wait on this phone until you finish.</p>
+      <p class="sm">{t('You can stop any time, your answers wait on this phone until you finish.')}</p>
     </div>
   {:else if step === 'quiz'}
     <div class="track">
@@ -161,44 +169,44 @@
     </div>
     <div class="quiz">
       <div class="top">
-        <button class="btn btn-sm" onclick={back} aria-label="Back"><Icon n="left" size={18} /></button>
-        <button class="later" onclick={later}>finish later</button>
+        <button class="btn btn-sm" onclick={back} aria-label={t('Back')}><Icon n="left" size={18} /></button>
+        <button class="later" onclick={later}>{t('finish later')}</button>
         <span class="count mono">{i + 1}/{Q.length}</span>
       </div>
       {#key i}
-        <h2 class="a-pop">{q.q}</h2>
+        <h2 class="a-pop">{t(q.q)}</h2>
       {/key}
 
       {#if q.kind === 'scale'}
         <div class="scale">
           {#each q.options as o, n}
-            <button class="face" class:on={answers[i] === n} onclick={() => next(n)} aria-label={o.label}>{o.emoji}</button>
+            <button class="face" class:on={answers[i] === n} onclick={() => next(n)} aria-label={t(o.label)}>{o.emoji}</button>
           {/each}
         </div>
-        <div class="ends"><span>{q.low}</span><span>{q.high}</span></div>
+        <div class="ends"><span>{t(q.low)}</span><span>{t(q.high)}</span></div>
       {:else if q.kind === 'one'}
         <div class="opts">
           {#each q.options as o, n}
-            <button class="opt" class:on={answers[i] === n} onclick={() => next(n)}><span>{o.emoji}</span>{o.label}</button>
+            <button class="opt" class:on={answers[i] === n} onclick={() => next(n)}><span>{o.emoji}</span>{t(o.label)}</button>
           {/each}
         </div>
       {:else if q.kind === 'many'}
         <div class="chips">
           {#each q.options as o, n}
             <button class="opt chipish" class:on={picks.includes(n)} disabled={!picks.includes(n) && picks.length >= q.max} onclick={() => toggle(n, q.max)}>
-              <span>{o.emoji}</span>{o.label}
+              <span>{o.emoji}</span>{t(o.label)}
             </button>
           {/each}
         </div>
         <button class="btn btn-lg btn-go w" disabled={picks.length === 0} onclick={() => next([...picks].sort((a, b) => a - b))}>
-          {picks.length === 0 ? 'Pick at least one' : `Next (${picks.length}/${q.max})`}
+          {picks.length === 0 ? t('Pick at least one') : t('Next ({n}/{max})', { n: picks.length, max: q.max })}
         </button>
       {:else if q.kind === 'text'}
-        <textarea class="field" bind:value={text} maxlength={q.max} rows="3" placeholder={q.placeholder}></textarea>
+        <textarea class="field" bind:value={() => text, (v) => (text = fitBytes(v))} maxlength={q.max} rows="3" placeholder={t(q.placeholder)}></textarea>
         <p class="sm right mono">{text.length}/{q.max}</p>
         <div class="two">
-          <button class="btn btn-lg" onclick={() => next(null)}>Skip</button>
-          <button class="btn btn-lg btn-go" disabled={!text.trim()} onclick={() => next(text.trim())}>Send it ✨</button>
+          <button class="btn btn-lg" onclick={() => next(null)}>{t('Skip')}</button>
+          <button class="btn btn-lg btn-go" disabled={!text.trim()} onclick={() => next(text.trim())}>{t('Send it ✨')}</button>
         </div>
       {/if}
     </div>
@@ -206,19 +214,19 @@
   {:else if step === 'sending'}
     <div class="mid">
       <div class="spin"></div>
-      <p class="big">Putting your answers onchain…</p>
-      <p class="sm mono">sponsored transaction</p>
+      <p class="big">{t('Putting your answers onchain…')}</p>
+      <p class="sm mono">{t('sponsored transaction')}</p>
     </div>
   {:else}
     <div class="mid rel">
       <Burst emoji={['🎟️', '✨', '🎉']} n={16} />
       <p class="em">🎟️</p>
-      <p class="big">{RULES.surveyInvites} codes unlocked.</p>
-      <p class="sm">Thanks! Hand them out, every friend who joins brings you more flies.</p>
+      <p class="big">{t('{n} codes unlocked.', { n: RULES.surveyInvites })}</p>
+      <p class="sm">{t('Thanks! Hand them out, every friend who joins brings you more flies.')}</p>
       <button class="btn btn-lg btn-go w" onclick={() => go('/invites')}>
-        <Icon n="ticket" size={20} /> Go get them scanned
+        <Icon n="ticket" size={20} /> {t('Go get them scanned')}
       </button>
-      <div class="soc"><Socials title="want to hear what we build with your answers?" /></div>
+      <div class="soc"><Socials title={t('want to hear what we build with your answers?')} /></div>
     </div>
   {/if}
 </Screen>

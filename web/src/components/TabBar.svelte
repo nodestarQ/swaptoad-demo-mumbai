@@ -4,6 +4,7 @@
   import { R, go } from '../lib/router.svelte'
   import { S } from '../lib/store.svelte'
   import { buzz } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   const openCodes = $derived(S.member ? Math.max(0, S.member.invitesAllowed - S.member.invitesUsed) : 0)
 
@@ -28,7 +29,7 @@
   // longest prefix wins, otherwise /admin lights up on every /admin/* route
   const current = $derived(
     tabs
-      .map((t) => t.p)
+      .map((tab) => tab.p)
       .filter((p) => R.path === p || R.path.startsWith(p + '/'))
       .sort((a, b) => b.length - a.length)[0],
   )
@@ -43,25 +44,25 @@
 </script>
 
 <nav class="bar" style="padding-bottom:calc(0.45rem + var(--safe-b))">
-  {#each tabs as t}
+  {#each tabs as tab}
     <button
       class="tab"
-      class:on={active(t.p)}
+      class:on={active(tab.p)}
       onclick={() => {
         buzz(8)
-        go(t.p)
+        go(tab.p)
       }}
     >
       <span class="ic">
-        <Icon n={t.i} size={23} w={active(t.p) ? 2.6 : 2.1} />
-        {#if t.n}<i class="bub">{t.n}</i>{/if}
+        <Icon n={tab.i} size={23} w={active(tab.p) ? 2.6 : 2.1} />
+        {#if tab.n}<i class="bub">{tab.n}</i>{/if}
       </span>
-      <span class="lb">{t.l}</span>
+      <span class="lb">{S.member?.isAdmin ? tab.l : t(tab.l)}</span>
     </button>
   {/each}
   <button class="tab" onclick={() => (bug = true)}>
     <span class="ic bugc">🐛</span>
-    <span class="lb">Bug?</span>
+    <span class="lb">{t('Bug?')}</span>
   </button>
 </nav>
 

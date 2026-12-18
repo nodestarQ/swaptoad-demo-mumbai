@@ -1,3 +1,4 @@
+import { t } from './i18n.svelte'
 const ALPHA = 'ACDEFGHJKLMNPQRTUVWXY34679'
 
 export function rid(n = 8): string {
@@ -31,12 +32,12 @@ export const pick = <T,>(a: T[]): T => a[(Math.random() * a.length) | 0]
 
 export function timeAgo(ts: number): string {
   const s = Math.max(1, Math.floor((Date.now() - ts) / 1000))
-  if (s < 60) return `${s}s ago`
+  if (s < 60) return t('{n}s ago', { n: s })
   const m = Math.floor(s / 60)
-  if (m < 60) return `${m}m ago`
+  if (m < 60) return t('{n}m ago', { n: m })
   const h = Math.floor(m / 60)
-  if (h < 24) return `${h}h ago`
-  return `${Math.floor(h / 24)}d ago`
+  if (h < 24) return t('{n}h ago', { n: h })
+  return t('{n}d ago', { n: Math.floor(h / 24) })
 }
 
 

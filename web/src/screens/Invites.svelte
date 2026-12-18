@@ -5,6 +5,7 @@
   import Icon from '../components/Icon.svelte'
   import { go } from '../lib/router.svelte'
   import { RULES, S, origin, wallet } from '../lib/store.svelte'
+  import { t } from '../lib/i18n.svelte'
 
   const m = $derived(S.member)
   let codes = $state<InviteCode[]>([])
@@ -40,7 +41,7 @@
   async function share(c: InviteCode) {
     const url = link(c)
     try {
-      if (navigator.share) await navigator.share({ title: 'swaptoad invite', text: 'Come trade toads', url })
+      if (navigator.share) await navigator.share({ title: t('swaptoad invite'), text: t('Come trade toads'), url })
       else await copyLink(c)
     } catch {
       /* user dismissed the share sheet */
@@ -48,11 +49,11 @@
   }
 </script>
 
-<Screen tabs title="Invites" sub="Every {RULES.signupsPerPull} people who join on your codes = 1 more pack.">
+<Screen tabs title={t('Invites')} sub={t('Every {n} people who join on your codes = 1 more pack.', { n: RULES.signupsPerPull })}>
   <div class="meter panel">
     <div class="mrow">
-      <b>{joined} joined</b>
-      <span class="chip">{open.length} codes left</span>
+      <b>{t('{n} joined', { n: joined })}</b>
+      <span class="chip">{open.length === 1 ? t('1 code left') : t('{n} codes left', { n: open.length })}</span>
     </div>
     <div class="track">
       {#each Array(Math.max(codes.length, 1)) as _, i}
@@ -61,11 +62,11 @@
     </div>
     <p class="mnote">
       {#if open.length === 0 && !m?.surveyDone}
-        {codes.length ? 'All handed out.' : 'No codes yet.'} The survey unlocks {RULES.surveyInvites} more.
+        {codes.length ? t('All handed out.') : t('No codes yet.')} {t('The survey unlocks {n} more.', { n: RULES.surveyInvites })}
       {:else if open.length === 0}
-        That's every code you get.
+        {t("That's every code you get.")}
       {:else}
-        {toNext} more {toNext === 1 ? 'person' : 'people'} until your next pack.
+        {toNext === 1 ? t('1 more person until your next pack.') : t('{n} more people until your next pack.', { n: toNext })}
       {/if}
     </p>
   </div>
@@ -74,40 +75,40 @@
     <button class="quest" onclick={() => go('/task')}>
       <span class="qi">📝</span>
       <span class="qt">
-        <b>Side quest: the survey</b>
-        <small>2 minutes, get {RULES.surveyInvites} fresh codes</small>
+        <b>{t('Side quest: the survey')}</b>
+        <small>{t('2 minutes, get {n} fresh codes', { n: RULES.surveyInvites })}</small>
       </span>
       <Icon n="right" size={20} />
     </button>
   {/if}
 
   {#if open.length}
-    <p class="label sec">ready to hand out</p>
+    <p class="label sec">{t('ready to hand out')}</p>
     <div class="tickets">
       {#each open as c (c.index)}
         <div class="tk">
           <div class="tkhd">
-            <span class="code mono">invite #{c.index + 1}</span>
-            <span class="chip">{c.index >= (m?.tier === 'tier1' ? RULES.tier1Base : 0) ? 'bonus' : 'base'}</span>
+            <span class="code mono">{t('invite #{n}', { n: c.index + 1 })}</span>
+            <span class="chip">{c.index >= (m?.tier === 'tier1' ? RULES.tier1Base : 0) ? t('bonus') : t('base')}</span>
           </div>
           {#if shown === c.index}
             <div class="qrbox">
               <Qr text={link(c)} size={220} />
-              <p class="sm">Let them point their camera at it.</p>
+              <p class="sm">{t('Let them point their camera at it.')}</p>
             </div>
           {/if}
           <div class="tkft">
             <button class="btn btn-sm" onclick={() => (shown = shown === c.index ? null : c.index)}>
               <Icon n="qr" size={16} />
-              {shown === c.index ? 'Hide' : 'Show QR'}
+              {shown === c.index ? t('Hide') : t('Show QR')}
             </button>
             <button class="btn btn-sm" onclick={() => share(c)}>
               <Icon n="share" size={16} />
-              Share
+              {t('Share')}
             </button>
             <button class="btn btn-sm" onclick={() => copyLink(c)}>
               <Icon n={copied === c.index ? 'check' : 'copy'} size={16} />
-              {copied === c.index ? 'Copied' : 'Copy link'}
+              {copied === c.index ? t('Copied') : t('Copy link')}
             </button>
           </div>
         </div>
@@ -116,13 +117,13 @@
   {/if}
 
   {#if used.length}
-    <p class="label sec">used up</p>
+    <p class="label sec">{t('used up')}</p>
     <div class="tickets">
       {#each used as c (c.index)}
         <div class="tk gone">
           <div class="tkhd">
-            <span class="code mono">invite #{c.index + 1}</span>
-            <span class="chip">✅ someone joined</span>
+            <span class="code mono">{t('invite #{n}', { n: c.index + 1 })}</span>
+            <span class="chip">{t('✅ someone joined')}</span>
           </div>
         </div>
       {/each}

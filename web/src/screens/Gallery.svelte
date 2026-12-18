@@ -5,6 +5,7 @@
   import CardFocus from '../components/CardFocus.svelte'
   import { CATALOGUE, DESIGNS, RARITY, SUPPLY, VARIANT, type Rarity, type Variant } from '../lib/pool'
   import { bigCardWidth, buzz } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   // staff/dev view of every design in every variant, straight from pool.ts. Needs no wallet and no chain
 
@@ -42,41 +43,41 @@
   const big = bigCardWidth()
 </script>
 
-<Screen showBack backTo="/" title="All cards" sub="{DESIGNS.length} designs · {SUPPLY} tokens">
+<Screen showBack backTo="/" title={t('All cards')} sub={t('{d} designs · {n} tokens', { d: DESIGNS.length, n: SUPPLY })}>
   <div class="filters no-bar">
     {#each Object.entries(VARIANT) as [k, v]}
-      <button class="chip" class:on={variant === k} onclick={() => (variant = k as Variant)}>{v.label}</button>
+      <button class="chip" class:on={variant === k} onclick={() => (variant = k as Variant)}>{t(v.label)}</button>
     {/each}
   </div>
 
   {#if shown}
     <div class="viewer" onpointerdown={down} onpointerup={up} role="presentation">
       <div class="nav">
-        <button class="btn btn-sm rnd" onclick={() => step(-1)} aria-label="Previous"><Icon n="left" size={20} /></button>
+        <button class="btn btn-sm rnd" onclick={() => step(-1)} aria-label={t('Previous')}><Icon n="left" size={20} /></button>
         <span class="mono pos">{open! + 1} / {list.length}</span>
-        <button class="btn btn-sm rnd" onclick={() => step(1)} aria-label="Next"><Icon n="right" size={20} /></button>
+        <button class="btn btn-sm rnd" onclick={() => step(1)} aria-label={t('Next card')}><Icon n="right" size={20} /></button>
       </div>
       {#key `${shown.id}-${variant}`}
         <div class="big"><Card id={tokenOf(shown.id)} w={big} onclick={() => { inspect = true; buzz(8) }} /></div>
       {/key}
       <h2>{shown.name}</h2>
-      <p class="flav">“{shown.subtitle}”</p>
+      <p class="flav">“{t(shown.subtitle)}”</p>
       <div class="meta">
-        <span class="chip" style="background:{RARITY[shown.rarity].color}; color:#fff">{RARITY[shown.rarity].label}</span>
+        <span class="chip" style="background:{RARITY[shown.rarity].color}; color:#fff">{t(RARITY[shown.rarity].label)}</span>
         <span class="chip mono">{String(shown.id).padStart(3, '0')}/032</span>
-        <span class="chip">{copies.length} {VARIANT[variant].label}</span>
+        <span class="chip">{copies.length} {t(VARIANT[variant].label)}</span>
         <span class="chip mono">#{copies[0]}{copies.length > 1 ? `–${copies[copies.length - 1]}` : ''}</span>
       </div>
-      <p class="hint">Tap the card to inspect it. Swipe beside it or use the arrows to flip through.</p>
+      <p class="hint">{t('Tap the card to inspect it. Swipe beside it or use the arrows to flip through.')}</p>
       {#if inspect}<CardFocus id={tokenOf(shown.id)} onclose={() => (inspect = false)} />{/if}
-      <button class="btn w" onclick={() => (open = null)}>Back to all cards</button>
+      <button class="btn w" onclick={() => (open = null)}>{t('Back to all cards')}</button>
     </div>
   {:else}
     <div class="filters no-bar">
-      <button class="chip" class:on={rarity === 'all'} onclick={() => (rarity = 'all')}>All</button>
+      <button class="chip" class:on={rarity === 'all'} onclick={() => (rarity = 'all')}>{t('All')}</button>
       {#each Object.entries(RARITY) as [k, r]}
         <button class="chip" class:on={rarity === k} onclick={() => (rarity = k as Rarity)}>
-          <i class="dot" style="background:{r.color}"></i>{r.label}
+          <i class="dot" style="background:{r.color}"></i>{t(r.label)}
         </button>
       {/each}
     </div>

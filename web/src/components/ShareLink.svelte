@@ -1,8 +1,10 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import { t } from '../lib/i18n.svelte'
 
   // the phone's share sheet where there is one, the clipboard everywhere else
-  let { url, title, label = 'Send the link', go = false }: { url: string; title: string; label?: string; go?: boolean } = $props()
+  // label: the caller's own words, already translated. Without one: Send the link
+  let { url, title, label, go = false }: { url: string; title: string; label?: string; go?: boolean } = $props()
   let copied = $state(false)
 
   async function share() {
@@ -19,7 +21,7 @@
 
 <button class="btn full" class:btn-go={go} onclick={share} disabled={!url}>
   <Icon n={copied ? 'check' : 'share'} size={18} />
-  {copied ? 'Copied' : label}
+  {copied ? t('Copied') : (label ?? t('Send the link'))}
 </button>
 
 <style>

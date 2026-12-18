@@ -1,29 +1,30 @@
 <script lang="ts">
   import Sheet from './Sheet.svelte'
   import { bugPostUrl, X_HANDLE } from '../lib/bugs'
+  import { t } from '../lib/i18n.svelte'
 
   // opened from the bug in the tab bar. Nothing opens by itself: this explains, and only the button in here goes to X
   let { open = $bindable(false) }: { open?: boolean } = $props()
 </script>
 
-<Sheet bind:open title="Found a bug?">
+<Sheet bind:open title={t('Found a bug?')}>
   <div class="how">
     <!-- paid with a staff gift link (Staff → Flies), one link holds up to 100, see StaffFlies.sol -->
     <div class="bounty">
       <span class="ic">🪰</span>
-      <p><b>Bug bounty:</b> depending on how bad it is, we gift you up to <b>60 flies</b> as a thank you.</p>
+      <p><b>{t('Bug bounty:')}</b> {t('depending on how bad it is, we gift you up to')} <b>{t('60 flies')}</b> {t('as a thank you.')}</p>
     </div>
     <ol>
-      <li>Take a screenshot.</li>
-      <li>Post it to <b>@{X_HANDLE}</b> on X and say how you got there.</li>
-      <li>Never post your 12 words.</li>
+      <li>{t('Take a screenshot.')}</li>
+      <li>{t('Post it to')} <b>@{X_HANDLE}</b> {t('on X and say how you got there.')}</li>
+      <li>{t('Never post your 12 words.')}</li>
     </ol>
     <!-- built on tap: it quotes the latest error -->
     <a class="btn btn-go full" href={bugPostUrl()} onclick={(e) => (e.currentTarget.href = bugPostUrl())} target="_blank" rel="noopener noreferrer">
-      Write the post on X
+      {t('Write the post on X')}
     </a>
-    <a class="btn full" href="https://x.com/{X_HANDLE}" target="_blank" rel="noopener noreferrer">or just open @{X_HANDLE}</a>
-    <p class="sm">Found a way to take someone else's cards or flies? Send it as a DM instead, not as a public post.</p>
+    <a class="btn full" href="https://x.com/{X_HANDLE}" target="_blank" rel="noopener noreferrer">{t('or just open @{handle}', { handle: X_HANDLE })}</a>
+    <p class="sm">{t("Found a way to take someone else's cards or flies? Send it as a DM instead, not as a public post.")}</p>
   </div>
 </Sheet>
 

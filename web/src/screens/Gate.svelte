@@ -5,6 +5,7 @@
   import { go } from '../lib/router.svelte'
   import { S, deployment, forgetWallet, importWallet } from '../lib/store.svelte'
   import { buzz } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   let err = $state('')
   let staff = $state(false)
@@ -13,7 +14,7 @@
   function take(text: string) {
     const payload = payloadFrom(text, 'join')
     if (!payload || payload.length < 100) {
-      err = "That's not a swaptoad invite."
+      err = t("That's not a swaptoad invite.")
       buzz([30, 40, 30])
       return
     }
@@ -26,7 +27,7 @@
       importWallet(mnemonic, { handle: 'staff', avatar: '🛠️' })
       go('/admin')
     } catch {
-      err = "That's neither 12 words nor a private key."
+      err = t("That's neither 12 words nor a private key.")
     }
   }
 
@@ -38,27 +39,27 @@
   <div class="brand">
     <span class="logo a-bob"><img src="{import.meta.env.BASE_URL}warptoad.webp" alt="warptoad" draggable="false" /></span>
     <h1>swaptoad</h1>
-    <p>Get a toad. Trade it at recess. Nobody sees who holds what.</p>
+    <p>{t('Get a toad. Trade it at recess. Nobody sees who holds what.')}</p>
   </div>
 
   {#if stuck}
     <div class="panel stuck">
-      <p>This phone has a wallet but it isn't in the event yet. Scan an invite to get in.</p>
+      <p>{t("This phone has a wallet but it isn't in the event yet. Scan an invite to get in.")}</p>
     </div>
   {/if}
 
   <Scanner
     onresult={take}
-    hint="Point at an invite QR, from staff or from someone who already got in."
-    placeholder="paste an invite link"
-    manualLabel="or paste the invite link"
+    hint={t('Point at an invite QR, from staff or from someone who already got in.')}
+    placeholder={t('paste an invite link')}
+    manualLabel={t('or paste the invite link')}
   />
 
   {#if err}<p class="err a-shake">{err}</p>{/if}
 
   <div class="links">
-    <button class="lnk" onclick={() => go('/restore')}>I had a wallet before</button>
-    <button class="lnk" onclick={() => (staff = !staff)}>staff access</button>
+    <button class="lnk" onclick={() => go('/restore')}>{t('I had a wallet before')}</button>
+    <button class="lnk" onclick={() => (staff = !staff)}>{t('staff access')}</button>
   </div>
 
   {#if staff}
@@ -69,9 +70,9 @@
         staffLogin(words)
       }}
     >
-      <p class="label">staff seed phrase or private key</p>
-      <textarea class="field mono" rows="3" bind:value={words} placeholder="twelve words, or a private key 0x…"></textarea>
-      <button class="btn btn-sm" type="submit" disabled={!isPrivateKey(words) && words.trim().split(/\s+/).length < 12}>Enter</button>
+      <p class="label">{t('staff seed phrase or private key')}</p>
+      <textarea class="field mono" rows="3" bind:value={words} placeholder={t('twelve words, or a private key 0x…')}></textarea>
+      <button class="btn btn-sm" type="submit" disabled={!isPrivateKey(words) && words.trim().split(/\s+/).length < 12}>{t('Enter')}</button>
       {#if deployment.dev}
         <button type="button" class="btn btn-sm btn-sun" onclick={() => staffLogin(deployment.dev!.adminMnemonic)}>
           🛠️ local dev admin
@@ -81,10 +82,10 @@
   {/if}
 
   {#if stuck}
-    <button class="lnk forget" onclick={forgetWallet}>forget the wallet on this phone</button>
+    <button class="lnk forget" onclick={forgetWallet}>{t('forget the wallet on this phone')}</button>
   {/if}
 
-  <div class="soc"><Socials title="who made this" /></div>
+  <div class="soc"><Socials title={t('who made this')} /></div>
 </div>
 
 <style>

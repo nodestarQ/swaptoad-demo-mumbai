@@ -4,6 +4,7 @@
   import { R, back, go } from '../lib/router.svelte'
   import { S } from '../lib/store.svelte'
   import { X_HANDLE } from '../lib/bugs'
+  import { t } from '../lib/i18n.svelte'
 
   let {
     title = '',
@@ -35,7 +36,7 @@
       {#if tabs}
         <div class="bar">
           <!-- on the Me page the X link sits with the other links instead -->
-          {#if R.path !== '/me'}<a class="box" href="https://x.com/{X_HANDLE}" target="_blank" rel="noopener noreferrer" aria-label="@{X_HANDLE} on X">
+          {#if R.path !== '/me'}<a class="box" href="https://x.com/{X_HANDLE}" target="_blank" rel="noopener noreferrer" aria-label={t('@{handle} on X', { handle: X_HANDLE })}>
             <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"
               ><path
                 fill="currentColor"
@@ -46,7 +47,7 @@
           {#if S.wallet && !S.member?.isAdmin}
             <!-- a second tap goes back to where you were -->
             <button class="box me" class:on={R.path === '/me'} onclick={() => (R.path === '/me' ? back('/collection') : go('/me'))}>
-              <span class="av">{S.wallet.profile.avatar}</span> Me
+              <span class="av">{S.wallet.profile.avatar}</span> {t('Me')}
             </button>
           {/if}
         </div>
@@ -54,7 +55,7 @@
       {#if title || showBack || right}
         <div class="line">
           {#if showBack}
-            <button class="btn btn-sm rnd" onclick={() => back(backTo)} aria-label="Back">
+            <button class="btn btn-sm rnd" onclick={() => back(backTo)} aria-label={t('Back')}>
               <Icon n="left" size={20} />
             </button>
           {/if}

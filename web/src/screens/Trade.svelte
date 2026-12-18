@@ -9,6 +9,7 @@
   import { go } from '../lib/router.svelte'
   import { S, deployment, marketPost, openOffers, origin, owned, run, wallet } from '../lib/store.svelte'
   import { addressUrl, timeAgo, txUrl } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   let binderOpen = $state(false)
   let shownOffer = $state<string | null>(null)
@@ -19,7 +20,7 @@
   const gifts = $derived((S.wallet?.gifts ?? []).filter((g) => g.status !== 'returned').slice(0, 10))
   /** takes the lock back: every open offer on it dies, the card or the Flies come back as plain notes */
   async function takeBack(lockId: string) {
-    const done = await run('Taking it back', 'one proof, then it is yours again', () => wallet().cancelLock(lockId), true)
+    const done = await run(t('Taking it back'), t('one proof, then it is yours again'), () => wallet().cancelLock(lockId), true)
     if (done !== null) shownOffer = null
   }
   const shown = $derived(offers.find((x) => x.id === shownOffer))
@@ -29,42 +30,42 @@
   })
 </script>
 
-<Screen tabs title="Trade" sub="Find someone at the event. Point phones at each other.">
+<Screen tabs title={t('Trade')} sub={t('Find someone at the event. Point phones at each other.')}>
   <div class="two">
     <button class="big go" onclick={() => go('/trade/offer')}>
       <Icon n="qr" size={30} />
-      <b>Make an offer</b>
-      <small>a card or flies for theirs, show a code</small>
+      <b>{t('Make an offer')}</b>
+      <small>{t('a card or flies for theirs, show a code')}</small>
     </button>
     <button class="big sky" onclick={() => go('/trade/scan')}>
       <Icon n="scan" size={30} />
-      <b>Scan a code</b>
-      <small>an offer, or someone's binder</small>
+      <b>{t('Scan a code')}</b>
+      <small>{t("an offer, or someone's binder")}</small>
     </button>
   </div>
 
   <button class="btn full board" onclick={() => (binderOpen = true)} disabled={owned().length === 0}>
-    <Icon n="cards" size={18} /> Show my binder so they can pick
+    <Icon n="cards" size={18} /> {t('Show my binder so they can pick')}
   </button>
 
   {#if offers.length > 0}
     <div class="hd">
-      <p class="label">on the table</p>
+      <p class="label">{t('on the table')}</p>
       <span class="chip">{offers.length}</span>
     </div>
     <div class="log">
       {#each offers as o (o.id)}
         <button class="row panel offer" onclick={() => (shownOffer = o.id)}>
           <div class="side">
-            <p class="label">you give</p>
+            <p class="label">{t('you give')}</p>
             <div class="mini"><Side tokenId={o.listingTokenId} flies={o.listingFlies} /></div>
           </div>
           <Icon n="swap" size={20} />
           <div class="side">
-            <p class="label">you want</p>
+            <p class="label">{t('you want')}</p>
             <div class="mini"><Side tokenId={o.paymentTokenId} flies={o.paymentFlies} /></div>
           </div>
-          <p class="when">{o.market ? 'on the market · ' : o.to ? `for ${o.to} · ` : ''}{timeAgo(o.at)} · tap to show the code again</p>
+          <p class="when">{o.market ? t('on the market') + ' · ' : o.to ? t('for {who}', { who: o.to }) + ' · ' : ''}{timeAgo(o.at)} · {t('tap to show the code again')}</p>
         </button>
       {/each}
     </div>
@@ -72,7 +73,7 @@
 
   {#if gifts.length > 0}
     <div class="hd">
-      <p class="label">gifts I sent</p>
+      <p class="label">{t('gifts I sent')}</p>
       <span class="chip">{gifts.length}</span>
     </div>
     <div class="log">
@@ -80,7 +81,7 @@
         <button class="row panel gift" onclick={() => go(`/gift?id=${g.id}`)}>
           <div class="mini"><Side tokenId={g.tokenId} flies={g.flies} /></div>
           <p class="when">
-            {g.status === 'open' ? 'not opened yet · tap for the link' : 'opened 🎁'} · {timeAgo(g.at)}
+            {g.status === 'open' ? t('not opened yet · tap for the link') : t('opened 🎁')} · {timeAgo(g.at)}
           </p>
         </button>
       {/each}
@@ -88,14 +89,14 @@
   {/if}
 
   <div class="hd">
-    <p class="label">my swaps</p>
+    <p class="label">{t('my swaps')}</p>
     <span class="chip">{swaps.length}</span>
   </div>
 
   {#if swaps.length === 0}
     <div class="none">
       <p>🤝</p>
-      <p class="sm">No swaps yet. A card for a card, or for flies. Both move or neither does. Go haggle.</p>
+      <p class="sm">{t('No swaps yet. A card for a card, or for flies. Both move or neither does. Go haggle.')}</p>
     </div>
   {:else}
     <div class="log">
@@ -112,42 +113,42 @@
           rel={url ? 'noopener noreferrer' : undefined}
         >
           <div class="side">
-            <p class="label">gave</p>
+            <p class="label">{t('gave')}</p>
             <div class="mini"><Side tokenId={s.gave} flies={s.gaveFlies} /></div>
           </div>
           <Icon n="swap" size={20} />
           <div class="side">
-            <p class="label">got</p>
+            <p class="label">{t('got')}</p>
             <div class="mini"><Side tokenId={s.got} flies={s.gotFlies} /></div>
           </div>
-          <p class="when">with {s.with} · {timeAgo(s.at)}{#if url} · <span class="tx">{s.tx ? 'see it on Etherscan' : 'see the contract on Etherscan'}</span>{/if}</p>
+          <p class="when">{t('with {who}', { who: s.with })} · {timeAgo(s.at)}{#if url} · <span class="tx">{s.tx ? t('see it on Etherscan') : t('see the contract on Etherscan')}</span>{/if}</p>
         </svelte:element>
       {/each}
     </div>
   {/if}
 </Screen>
 
-<Sheet bind:open={binderOpen} title="My binder">
+<Sheet bind:open={binderOpen} title={t('My binder')}>
   <div class="mid">
     {#if binderLink}<Qr text={binderLink} size={230} />{/if}
-    <p class="sm">They scan this, see your cards and pick the one they want. Nothing secret in here.</p>
-    <ShareLink url={binderLink} title="My swaptoad binder" label="Send my binder" go />
+    <p class="sm">{t('They scan this, see your cards and pick the one they want. Nothing secret in here.')}</p>
+    <ShareLink url={binderLink} title={t('My swaptoad binder')} label={t('Send my binder')} go />
   </div>
 </Sheet>
 
-<Sheet open={!!shownOffer} title="Your offer" onclose={() => (shownOffer = null)}>
+<Sheet open={!!shownOffer} title={t('Your offer')} onclose={() => (shownOffer = null)}>
   <div class="mid">
     {#if offerLink}<Qr text={offerLink} size={230} />{/if}
-    <p class="sm">Whoever scans or opens this can make the swap. Send it only to the person you're trading with.</p>
-    <ShareLink url={offerLink} title="A swaptoad offer" go />
+    <p class="sm">{t("Whoever scans or opens this can make the swap. Send it only to the person you're trading with.")}</p>
+    <ShareLink url={offerLink} title={t('A swaptoad offer')} go />
     {#if shown && !shown.market}
-      <button class="btn full" onclick={() => run('Putting it on the market', 'no proof, just a signature', () => marketPost(shown.id))}>
-        Put it on the market too
+      <button class="btn full" onclick={() => run(t('Putting it on the market'), t('no proof, just a signature'), () => marketPost(shown.id))}>
+        {t('Put it on the market too')}
       </button>
     {/if}
     {#if shown}
       <button class="btn full" onclick={() => takeBack(shown.lockCardId)}>
-        Take {shown.listingFlies ? 'my flies' : 'my card'} off the table
+        {shown.listingFlies ? t('Take my flies off the table') : t('Take my card off the table')}
       </button>
     {/if}
   </div>

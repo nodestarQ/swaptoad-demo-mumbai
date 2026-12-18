@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fade } from 'svelte/transition'
   import { S } from '../lib/store.svelte'
+  import { t } from '../lib/i18n.svelte'
 
   // what the toad mutters while bb.js grinds
   const LINES = [
@@ -12,12 +13,12 @@
     'whispering to the merkle tree',
   ]
 
-  let t = $state(0)
+  let ms = $state(0)
   $effect(() => {
-    const id = setInterval(() => (t = Date.now() - (S.busy?.since ?? Date.now())), 100)
+    const id = setInterval(() => (ms = Date.now() - (S.busy?.since ?? Date.now())), 100)
     return () => clearInterval(id)
   })
-  const line = $derived(LINES[Math.floor(t / 1800) % LINES.length])
+  const line = $derived(LINES[Math.floor(ms / 1800) % LINES.length])
 </script>
 
 <div class="wrap" transition:fade={{ duration: 140 }}>
@@ -26,8 +27,8 @@
     <h2>{S.busy?.title}</h2>
     <p class="sub">{S.busy?.sub}</p>
     {#if S.busy?.proving}
-      <p class="line">{line}…</p>
-      <p class="secs mono">{(t / 1000).toFixed(1)}s</p>
+      <p class="line">{t(line)}…</p>
+      <p class="secs mono">{(ms / 1000).toFixed(1)}s</p>
     {/if}
   </div>
 </div>

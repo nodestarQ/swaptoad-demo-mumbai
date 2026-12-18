@@ -5,6 +5,7 @@
  * localStorage holds the mnemonic in plain text. Demo trade-off: export it from the Me screen, and anyone with
  * this phone unlocked can too
  */
+import { t } from './i18n.svelte'
 import {
   decodeAnswers,
   PENDING_SHOWN_MS,
@@ -154,7 +155,7 @@ function attach(state: WalletState) {
 if (S.wallet) attach(S.wallet)
 
 export function wallet(): SwaptoadWallet {
-  if (S.demo) throw new Error('This is the pretend binder: nothing goes on chain here.')
+  if (S.demo) throw new Error(t('This is the pretend binder: nothing goes on chain here.'))
   if (!W) throw new Error('no wallet on this phone yet')
   return W
 }
@@ -219,7 +220,7 @@ export async function inspectInvite(payload: string): Promise<InviteCheck> {
   try {
     invite = decodeInvite(payload)
   } catch {
-    return { ok: false, why: "That's not a swaptoad invite." }
+    return { ok: false, why: t("That's not a swaptoad invite.") }
   }
   const g = { address: deployment.contracts.gacha, abi: gachaAbi } as const
   try {
@@ -228,18 +229,18 @@ export async function inspectInvite(payload: string): Promise<InviteCheck> {
       client.readContract({ ...g, functionName: 'codeUsed', args: [invite.code] }),
       client.readContract({ ...g, functionName: 'cutoff' }),
     ])
-    if (used) return { ok: false, why: 'Someone already used that code.' }
-    if (cutoff !== 0n && BigInt(Math.floor(Date.now() / 1000)) >= cutoff) return { ok: false, why: 'Sign-ups are closed.' }
+    if (used) return { ok: false, why: t('Someone already used that code.') }
+    if (cutoff !== 0n && BigInt(Math.floor(Date.now() / 1000)) >= cutoff) return { ok: false, why: t('Sign-ups are closed.') }
     if (await client.readContract({ ...g, functionName: 'isAdmin', args: [inviter] })) {
       return { ok: true, tier: invite.tier === 1 ? 'tier1' : 'tier2', inviter, staff: true }
     }
-    if (invite.tier !== 2) return { ok: false, why: "That code's owner isn't in the event." }
+    if (invite.tier !== 2) return { ok: false, why: t("That code's owner isn't in the event.") }
     const [m, allowed] = await Promise.all([
       client.readContract({ ...g, functionName: 'members', args: [inviter] }),
       client.readContract({ ...g, functionName: 'invitesAllowed', args: [inviter] }),
     ])
-    if (m[0] === 0) return { ok: false, why: "That code's owner isn't in the event." }
-    if (m[2] >= allowed) return { ok: false, why: 'Whoever made that code ran out of invites.' }
+    if (m[0] === 0) return { ok: false, why: t("That code's owner isn't in the event.") }
+    if (m[2] >= allowed) return { ok: false, why: t('Whoever made that code ran out of invites.') }
     return { ok: true, tier: 'tier2', inviter, staff: false }
   } catch (e) {
     return { ok: false, why: humanize(e) }
@@ -305,9 +306,9 @@ export async function resync(quiet = false): Promise<void> {
   if (!W) return
   try {
     const { gone, found } = await W.resync()
-    const parts = [found && `${found} came in`, gone && `${gone} had already moved`].filter(Boolean)
-    if (parts.length) toast(`Binder updated: ${parts.join(', ')}`)
-    else if (!quiet) toast('All in sync with the chain')
+    const parts = [found && t('{n} came in', { n: found }), gone && t('{n} had already moved', { n: gone })].filter(Boolean)
+    if (parts.length) toast(t('Binder updated: {what}', { what: parts.join(t(', ')) }))
+    else if (!quiet) toast(t('All in sync with the chain'))
   } catch (e) {
     console.warn('resync failed', e)
     if (!quiet) toast(humanize(e), true)
@@ -328,7 +329,7 @@ const SCAN_STEP: Record<RebuildProgress['phase'], { label: string; from: number;
  */
 export async function rebuildWallet(): Promise<void> {
   if (!W || S.scan) return
-  S.scan = { label: 'Downloading the chain', pct: 0.02 }
+  S.scan = { label: t('Downloading the chain'), pct: 0.02 }
   try {
     const table = await relay<NoteTable>('/notes')
     let best = 0.05
@@ -336,11 +337,11 @@ export async function rebuildWallet(): Promise<void> {
       const step = SCAN_STEP[p.phase]
       // a second pass can start a phase over, the bar never goes back
       best = Math.max(best, step.from + (step.to - step.from) * (p.total ? Math.min(1, p.done / p.total) : 0))
-      S.scan = { label: step.label, pct: best }
+      S.scan = { label: t(step.label), pct: best }
     })
     const { gone } = await W.resync()
-    const parts = [added && `found ${added} ${added === 1 ? 'note' : 'notes'}`, gone && `${gone} had already moved`].filter(Boolean)
-    toast(parts.length ? `Binder updated: ${parts.join(', ')}` : 'All in sync with the chain')
+    const parts = [added && (added === 1 ? t('found 1 note') : t('found {n} notes', { n: added })), gone && t('{n} had already moved', { n: gone })].filter(Boolean)
+    toast(parts.length ? t('Binder updated: {what}', { what: parts.join(t(', ')) }) : t('All in sync with the chain'))
   } catch (e) {
     console.warn('rebuild failed', e)
     toast(humanize(e), true)
@@ -399,8 +400,8 @@ export async function lookupAddress(address: string): Promise<Bundle | null> {
 /** sends Flies to a toad address: one proof, the recipient does nothing */
 export async function sendToAddress(to: Bundle, amount: bigint): Promise<boolean> {
   const done = await run(
-    'Sending',
-    'one proof, then it shows up on their phone',
+    t('Sending'),
+    t('one proof, then it shows up on their phone'),
     async () => {
       await wallet().sendFlies(to, amount)
       return true
@@ -413,8 +414,8 @@ export async function sendToAddress(to: Bundle, amount: bigint): Promise<boolean
 /** one of our plain cards to a toad address */
 export async function sendCardToAddress(to: Bundle, cardId: string): Promise<boolean> {
   const done = await run(
-    'Sending',
-    'one proof, then it shows up on their phone',
+    t('Sending'),
+    t('one proof, then it shows up on their phone'),
     async () => {
       await wallet().sendCard(to, cardId)
       return true
@@ -446,9 +447,9 @@ export const badgesReady = () => badgeRows().filter((r) => !r.claimed && r.have 
 export async function claimBadge(id: number): Promise<boolean> {
   const row = badgeRows().find((r) => r.badge.id === id)
   if (!row) return false
-  const done = await run('Earning your badge', "one proof, the server won't learn which cards", () => wallet().claimBadge(id), true)
+  const done = await run(t('Earning your badge'), t("one proof, the server won't learn which cards"), () => wallet().claimBadge(id), true)
   if (!done) return false
-  toast(`${row.badge.emoji} ${row.badge.name}! +${row.badge.flies} 🪰`)
+  toast(`${row.badge.emoji} ${t(row.badge.name)}! +${row.badge.flies} 🪰`)
   return true
 }
 
@@ -726,13 +727,23 @@ const REASONS: Record<string, string> = {
   'offer signature does not check out': 'This offer comes from a newer app. Reload the page and try again.',
 }
 
+const DYNAMIC: [RegExp, string][] = [
+  [/This link is full: all (\d+) spots are taken\./, 'This link is full: all {n} spots are taken.'],
+  [/your #(\d+) is on offer somewhere else, take it back first/, 'your #{n} is on offer somewhere else, take it back first'],
+  [/you don't have #(\d+)/, "you don't have #{n}"],
+]
+
 export function humanize(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e)
-  for (const [k, v] of Object.entries(REASONS)) if (msg.includes(k)) return v
+  for (const [k, v] of Object.entries(REASONS)) if (msg.includes(k)) return t(v)
   // nginx while the relayer restarts, or the relayer finishing up before an update
-  if (/said 50[234]|status: 50[234]|restarting/i.test(msg)) return 'The server is restarting for an update, try again in a minute.'
-  if (/fetch|network|ECONNREFUSED/i.test(msg)) return "Can't reach the chain. Is the local node and relayer running?"
-  return msg.length > 140 ? msg.slice(0, 140) + '…' : msg
+  if (/said 50[234]|status: 50[234]|restarting/i.test(msg)) return t('The server is restarting for an update, try again in a minute.')
+  if (/fetch|network|ECONNREFUSED/i.test(msg)) return t("Can't reach the chain. Is the local node and relayer running?")
+  // the sdk's and the relayer's own sentences: the ones players see have Chinese in lib/i18n/zh/core.ts. A few carry
+  // a number, those go through a placeholder
+  const dyn = DYNAMIC.map(([re, key]) => [re.exec(msg), key] as const).find(([m]) => m)
+  const said = dyn ? t(dyn[1], { n: dyn[0]![1] }) : t(msg)
+  return said.length > 140 ? said.slice(0, 140) + '…' : said
 }
 
 export const origin = () => `${location.origin}${location.pathname}`

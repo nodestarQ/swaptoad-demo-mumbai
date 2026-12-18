@@ -12,6 +12,7 @@
   import { RARITY, VARIANT, cardOf, isShiny } from '../lib/pool'
   import { buzz } from '../lib/util'
   import { track } from '../lib/tilt'
+  import { t } from '../lib/i18n.svelte'
 
   let {
     stage,
@@ -55,7 +56,7 @@
     prove: { title: 'Proving it on your phone', sub: 'a zk proof, so nobody sees what you pulled' },
     confirm: { title: 'Sealing it on chain', sub: 'waiting for the next block' },
   }
-  // what the toad mutters while the proof grinds
+  // what the toad mutters while the proof grinds. LABEL and LINES are English keys, t() translates them at render
   const LINES = [
     'counting warts',
     'shuffling the pond',
@@ -112,8 +113,8 @@
     const i = plan.indexOf(cur)
     const total = plan.reduce((n, s) => n + EST[s], 0)
     const done = plan.slice(0, Math.max(0, i)).reduce((n, s) => n + EST[s], 0)
-    const t = (now - stepAt) / 1000
-    const within = EST[cur] * 0.92 * (1 - Math.exp(-t / EST[cur]))
+    const secs = (now - stepAt) / 1000
+    const within = EST[cur] * 0.92 * (1 - Math.exp(-secs / EST[cur]))
     return Math.min(0.97, (done + within) / total)
   })
   // never backwards, also when `flies` slips into the plan
@@ -255,7 +256,7 @@
           class:torn={stage === 'reveal'}
           onclick={() => swiped || onopen()}
           disabled={!canOpen || stage !== 'idle'}
-          aria-label="open a pack"
+          aria-label={t('open a pack')}
         >
           <span class="lean" use:track>
             <!-- the same foil twice, cut at the tear line: the top piece comes off on the reveal -->
@@ -275,16 +276,16 @@
       {#if working && label}
         <div class="progress" role="status" aria-live="polite">
           <div class="head">
-            <b>{label.title}</b>
+            <b>{t(label.title)}</b>
             <span class="mono">{stepNo}/{plan.length}</span>
           </div>
           <div class="bar"><i style="width:{(shown * 100).toFixed(1)}%"></i></div>
           <p class="sub">
-            {stage === 'prove' ? `${line}…` : label.sub}
+            {stage === 'prove' ? `${t(line)}…` : t(label.sub)}
             <span class="mono secs">{elapsed.toFixed(0)}s</span>
           </p>
           {#if elapsed > 25}
-            <p class="hint">Still going. The proof runs on your phone, keep this screen open.</p>
+            <p class="hint">{t('Still going. The proof runs on your phone, keep this screen open.')}</p>
           {/if}
         </div>
       {:else if stage === 'idle'}
@@ -312,7 +313,7 @@
             {#if tier >= 3}
               {#each SPARKS as k}<i class="spark" style="--x:{k.x}%; --d:{k.d}ms; --s:{k.s}"></i>{/each}
             {/if}
-            <button class="back" onclick={flip} aria-label="flip the card">
+            <button class="back" onclick={flip} aria-label={t('flip the card')}>
               <span class="pattern"></span>
               <img src="{import.meta.env.BASE_URL}warptoad.webp" alt="" draggable="false" />
               {#if tier >= 1}<span class="sheen"></span>{/if}
@@ -322,9 +323,9 @@
       </div>
 
       {#if rv !== 'front'}
-        <p class="tap">tap to flip</p>
+        <p class="tap">{t('tap to flip')}</p>
       {:else}
-        <p class="rar">{rar.label}{def.variant === 'standard' ? '' : ` · ${VARIANT[def.variant].label}`}</p>
+        <p class="rar">{t(rar.label)}{def.variant === 'standard' ? '' : ` · ${t(VARIANT[def.variant].label)}`}</p>
         <div class="after">{#if after}{@render after()}{/if}</div>
       {/if}
     </div>

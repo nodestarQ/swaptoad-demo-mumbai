@@ -7,6 +7,7 @@
   import { S, isLocked, run, wallet } from '../lib/store.svelte'
   import { RARITY, VARIANT, cardOf } from '../lib/pool'
   import { bigCardWidth, timeAgo, buzz, short } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   let { id }: { id: string } = $props()
 
@@ -19,65 +20,66 @@
   const w = bigCardWidth()
 
   const VIA = { gift: 'a gift', pack: 'pack opening', swap: 'swap', refund: 'took it back', lock: 'put on offer', received: 'sent to your toad address' } as const
+  // the keys above are English, t() translates them at render
 
   async function takeBack() {
     if (!c) return
-    const refund = await run('Taking it back', 'one proof, then it is a normal card again', () => wallet().cancelLock(c.id), true)
+    const refund = await run(t('Taking it back'), t('one proof, then it is a normal card again'), () => wallet().cancelLock(c.id), true)
     if (refund) go(`/card/${refund.id}`, { replace: true })
   }
 </script>
 
-<Screen showBack backTo="/collection" title={def?.name ?? 'Gone'}>
+<Screen showBack backTo="/collection" title={def?.name ?? t('Gone')}>
   {#if c && def}
     {#snippet note()}
       <div class="pf">
-        <p class="label">private note</p>
+        <p class="label">{t('private note')}</p>
         <p class="hash mono">{c.id}</p>
         <dl>
-          <div><dt>token</dt><dd class="mono">Swaptoad #{c.tokenId}</dd></div>
-          <div><dt>got it</dt><dd>{VIA[c.via]} · {timeAgo(c.at)}</dd></div>
-          <div><dt>state</dt><dd>{isLocked(c) ? 'locked in a swaptoad offer' : 'plain note, ready to trade'}</dd></div>
-          <div><dt>who can see</dt><dd>this phone, and whoever you trade it to</dd></div>
+          <div><dt>{t('token')}</dt><dd class="mono">Swaptoad #{c.tokenId}</dd></div>
+          <div><dt>{t('got it')}</dt><dd>{t(VIA[c.via])} · {timeAgo(c.at)}</dd></div>
+          <div><dt>{t('state')}</dt><dd>{isLocked(c) ? t('locked in a swaptoad offer') : t('plain note, ready to trade')}</dd></div>
+          <div><dt>{t('who can see')}</dt><dd>{t('this phone, and whoever you trade it to')}</dd></div>
         </dl>
-        <p class="warn">The chain only has a hash of this note. Spending it needs a key that never leaves this phone.</p>
+        <p class="warn">{t('The chain only has a hash of this note. Spending it needs a key that never leaves this phone.')}</p>
       </div>
     {/snippet}
     <div class="stage">
       <Card id={c.tokenId} {w} locked={isLocked(c)} onclick={() => { inspect = true; buzz(8) }} />
-      <p class="tapme">tap to inspect</p>
+      <p class="tapme">{t('tap to inspect')}</p>
     </div>
 
-    <p class="flav">“{def.subtitle}”</p>
+    <p class="flav">“{t(def.subtitle)}”</p>
 
     <div class="meta">
-      <span class="chip" style="background:{RARITY[def.rarity].color}; color:#fff">{RARITY[def.rarity].label}</span>
-      <span class="chip">{VARIANT[def.variant].label} · {def.serial} of {def.of}</span>
+      <span class="chip" style="background:{RARITY[def.rarity].color}; color:#fff">{t(RARITY[def.rarity].label)}</span>
+      <span class="chip">{t(VARIANT[def.variant].label)} · {t('{serial} of {of}', { serial: def.serial, of: def.of })}</span>
       <span class="chip mono">#{String(c.tokenId).padStart(4, '0')}</span>
-      {#if isLocked(c)}<span class="chip">on offer · {offers.length} open</span>{/if}
+      {#if isLocked(c)}<span class="chip">{t('on offer · {n} open', { n: offers.length })}</span>{/if}
     </div>
 
     <div class="acts">
       <div class="row">
         <button class="btn btn-lg btn-go" onclick={() => go('/trade/offer?give=' + c.id)}>
-          <Icon n="swap" size={20} /> {isLocked(c) ? 'Offer again' : 'Trade it'}
+          <Icon n="swap" size={20} /> {isLocked(c) ? t('Offer again') : t('Trade it')}
         </button>
         {#if isLocked(c)}
-          <button class="btn btn-lg" onclick={takeBack}><Icon n="x" size={18} /> Cancel listing</button>
+          <button class="btn btn-lg" onclick={takeBack}><Icon n="x" size={18} /> {t('Cancel listing')}</button>
         {:else}
-          <button class="btn btn-lg" onclick={() => go('/send?card=' + c.id)}><Icon n="send" size={18} /> Send it</button>
+          <button class="btn btn-lg" onclick={() => go('/send?card=' + c.id)}><Icon n="send" size={18} /> {t('Send it')}</button>
         {/if}
       </div>
       {#if isLocked(c)}
-        <p class="hint">Locked cards can be swapped by anyone holding one of your offer codes for it.</p>
+        <p class="hint">{t('Locked cards can be swapped by anyone holding one of your offer codes for it.')}</p>
       {/if}
     </div>
 
     <!-- worded as a plan, not a promise -->
-    <p class="ai">The art on this testnet is AI-generated. For later tests we'd like to bring in custom art.</p>
+    <p class="ai">{t("The art on this testnet is AI-generated. For later tests we'd like to bring in custom art.")}</p>
     {#if inspect}<CardFocus id={c.tokenId} back={note} onclose={() => (inspect = false)} />{/if}
   {:else}
-    <p class="gone">This card left your binder.</p>
-    <button class="btn" onclick={() => go('/collection')}>Back to my cards</button>
+    <p class="gone">{t('This card left your binder.')}</p>
+    <button class="btn" onclick={() => go('/collection')}>{t('Back to my cards')}</button>
   {/if}
 </Screen>
 

@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte'
   import { fade, fly } from 'svelte/transition'
   import Icon from './Icon.svelte'
+  import { t } from '../lib/i18n.svelte'
 
   let {
     open = $bindable(false),
@@ -18,13 +19,13 @@
 
 {#if open}
   <div class="wrap">
-    <button class="scrim" transition:fade={{ duration: 160 }} onclick={close} aria-label="Close"
+    <button class="scrim" transition:fade={{ duration: 160 }} onclick={close} aria-label={t('Close')}
     ></button>
     <div class="sheet no-bar" transition:fly={{ y: 400, duration: 260, opacity: 1 }}>
       <div class="grip"></div>
       <div class="hd">
         <h2>{title}</h2>
-        <button class="btn btn-sm rnd" onclick={close} aria-label="Close">
+        <button class="btn btn-sm rnd" onclick={close} aria-label={t('Close')}>
           <Icon n="x" size={18} />
         </button>
       </div>

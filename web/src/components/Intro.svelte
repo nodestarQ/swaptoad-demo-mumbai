@@ -8,6 +8,7 @@
   import { FLIES } from '../lib/store.svelte'
   import { markIntroSeen } from '../lib/intro.svelte'
   import { buzz } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   const week = weeklyBadge(weekOf(Date.now()))
   // `Get a "Burner Wallet" card` -> Burner Wallet
@@ -16,28 +17,29 @@
   // First swap
   const FIRST = badgeById(7)?.flies ?? 15
 
-  const steps = [
+  // derived: switching the language on the Me tab redraws the tour
+  const steps = $derived([
     {
       art: ['🎴'],
-      title: 'rip packs',
-      text: `each pack costs ${FLIES.pack} flies and contains a random toad plus ${FLIES.refund} flies.`,
+      title: t('rip packs'),
+      text: t('each pack costs {price} flies and contains a random toad plus {refund} flies.', { price: FLIES.pack, refund: FLIES.refund }),
     },
     {
       art: ['🐸', '⇄', '🐸'],
-      title: 'swap toads',
-      text: 'trade toads with anyone you like and nobody watching the chain can tell who ended up with what.',
+      title: t('swap toads'),
+      text: t('trade toads with anyone you like and nobody watching the chain can tell who ended up with what.'),
     },
     {
       art: ['🔁', '🃏', '💎', '🌈'],
-      title: 'farm badges',
-      text: `every toad that’s ever been in your binder counts, even the ones you traded away. your first swap alone pays ${FIRST} flies, which is another pack.`,
+      title: t('farm badges'),
+      text: t('every toad that’s ever been in your binder counts, even the ones you traded away. your first swap alone pays {n} flies, which is another pack.', { n: FIRST }),
     },
     {
       art: ['✨', '🐸', '✨'],
-      title: 'toad of the week',
-      text: `this week it’s ${weekly}, so grab one for ${week.flies} more flies. your phone does the proving, so the server never gets to see your binder.`,
+      title: t('toad of the week'),
+      text: t('this week it’s {toad}, so grab one for {n} more flies. your phone does the proving, so the server never gets to see your binder.', { toad: weekly, n: week.flies }),
     },
-  ]
+  ])
 
   let i = $state(0)
   const last = $derived(i === steps.length - 1)
@@ -73,7 +75,7 @@
 
 <div class="veil a-pop" role="dialog" aria-modal="true" aria-labelledby="intro-title">
   <div class="card panel" onpointerdown={down} onpointerup={up} role="presentation">
-    <button class="skip" onclick={() => close()}>skip</button>
+    <button class="skip" onclick={() => close()}>{t('skip')}</button>
 
     {#key i}
       <div class="body a-pop">
@@ -85,7 +87,7 @@
       </div>
     {/key}
 
-    <div class="dots" role="tablist" aria-label="steps">
+    <div class="dots" role="tablist" aria-label={t('steps')}>
       {#each steps as s, k (k)}
         <button role="tab" aria-selected={k === i} aria-label={s.title} class:on={k === i} onclick={() => (i = k)}></button>
       {/each}
@@ -93,10 +95,10 @@
 
     <div class="acts">
       {#if last}
-        <button class="btn btn-lg btn-go" bind:this={next} onclick={() => close('/badges')}>show me 🏅</button>
-        <button class="btn btn-ghost" onclick={() => close()}>later</button>
+        <button class="btn btn-lg btn-go" bind:this={next} onclick={() => close('/badges')}>{t('show me 🏅')}</button>
+        <button class="btn btn-ghost" onclick={() => close()}>{t('later')}</button>
       {:else}
-        <button class="btn btn-lg btn-go" bind:this={next} onclick={() => step(1)}>next</button>
+        <button class="btn btn-lg btn-go" bind:this={next} onclick={() => step(1)}>{t('next')}</button>
       {/if}
     </div>
   </div>

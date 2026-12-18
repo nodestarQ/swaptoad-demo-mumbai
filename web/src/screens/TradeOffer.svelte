@@ -11,6 +11,7 @@
   import { go, query } from '../lib/router.svelte'
   import { S, deployment, fliesSpendable, fmtFlies, isLocked, marketPost, origin, owned, run, wallet } from '../lib/store.svelte'
   import { buzz, idMatches } from '../lib/util'
+  import { t } from '../lib/i18n.svelte'
 
   // ?give=<my card id>  ?want=<token id>  ?from=<their binder payload>
   const binder = (() => {
@@ -86,17 +87,17 @@
     if (giveKind === 'card') {
       const needsLock = !isLocked(giving!)
       rec = await run(
-        needsLock ? 'Putting it on the table' : 'Signing the offer',
-        needsLock ? 'locking your card, one proof' : 'no proof needed, it is already locked',
+        needsLock ? t('Putting it on the table') : t('Signing the offer'),
+        needsLock ? t('locking your card, one proof') : t('no proof needed, it is already locked'),
         () => wallet().makeOffer(giving!.id, wantArg, binder?.handle),
         needsLock,
       )
     } else {
-      rec = await run('Putting your Flies on the table', 'locking them, one proof', () => wallet().makeBid(giveWei!, want!, binder?.handle), true)
+      rec = await run(t('Putting your Flies on the table'), t('locking them, one proof'), () => wallet().makeBid(giveWei!, want!, binder?.handle), true)
     }
     if (rec && toMarket && !binder) {
       const id = rec.id
-      await run('Putting it on the market', 'no proof, just a signature', () => marketPost(id))
+      await run(t('Putting it on the market'), t('no proof, just a signature'), () => marketPost(id))
     }
     if (rec) {
       offer = rec
@@ -111,7 +112,7 @@
   <div class="side">
     <p class="label">{label}</p>
     {#if flies !== null}
-      <div class="fl"><FlyCoin size={54} /><b>{fmtFlies(flies)}</b><span>flies</span></div>
+      <div class="fl"><FlyCoin size={54} /><b>{fmtFlies(flies)}</b><span>{t('flies')}</span></div>
     {:else if tokenId !== null}
       <Card id={tokenId} w={112} />
       <b class="num mono">{id4(tokenId)}</b>
@@ -121,7 +122,7 @@
   </div>
 {/snippet}
 
-{#snippet deal(gTok: number | null, gFlies: bigint | null, wTok: number | null, wFlies: bigint | null, l1 = 'you give', l2 = 'you get')}
+{#snippet deal(gTok: number | null, gFlies: bigint | null, wTok: number | null, wFlies: bigint | null, l1 = t('you give'), l2 = t('you get'))}
   <div class="deal">
     {@render side(l1, gTok, gFlies)}
     <Icon n="swap" size={24} />
@@ -131,43 +132,43 @@
 
 {#snippet kinds(value: Kind, set: (k: Kind) => void, disableFlies = false)}
   <div class="kinds">
-    <button class="chip" class:on={value === 'card'} onclick={() => set('card')}>a card</button>
-    <button class="chip" class:on={value === 'flies'} disabled={disableFlies} onclick={() => set('flies')}><FlyCoin size={16} /> flies</button>
+    <button class="chip" class:on={value === 'card'} onclick={() => set('card')}>{t('a card')}</button>
+    <button class="chip" class:on={value === 'flies'} disabled={disableFlies} onclick={() => set('flies')}><FlyCoin size={16} /> {t('flies')}</button>
   </div>
 {/snippet}
 
 <Screen
   showBack
   backTo="/trade"
-  title={step === 'done' ? 'Swapped' : step === 'show' ? 'Show them this' : step === 'want' ? 'What do you want?' : 'What will you give?'}
+  title={step === 'done' ? t('Swapped') : step === 'show' ? t('Show them this') : step === 'want' ? t('What do you want?') : t('What will you give?')}
 >
   {#if step === 'give'}
     {@render kinds(giveKind, (k) => (giveKind = k))}
     {#if giveKind === 'flies'}
-      <p class="lead">Offer Flies for one of their cards. You have <b>{fmtFlies(balance)}</b>.</p>
+      <p class="lead">{t('Offer Flies for one of their cards. You have {n}.', { n: fmtFlies(balance) })}</p>
       <div class="amount">
         <FlyCoin size={34} />
-        <input class="field mono" bind:value={giveFlies} inputmode="decimal" placeholder="how many, like 10" />
+        <input class="field mono" bind:value={giveFlies} inputmode="decimal" placeholder={t('how many, like 10')} />
       </div>
-      {#if giveWei !== null && giveWei > balance}<p class="warn">You only have {fmtFlies(balance)}.</p>{/if}
+      {#if giveWei !== null && giveWei > balance}<p class="warn">{t('You only have {n}.', { n: fmtFlies(balance) })}</p>{/if}
       <div class="dock">
-        <button class="btn btn-lg btn-go w" disabled={!giveOk} onclick={() => (step = 'want')}>Next</button>
+        <button class="btn btn-lg btn-go w" disabled={!giveOk} onclick={() => (step = 'want')}>{t('Next')}</button>
       </div>
     {:else if mine.length === 0}
       <div class="none">
         <p>🫙</p>
-        <p class="sm">You need a card before you can offer one. Or offer Flies.</p>
-        <button class="btn btn-go" onclick={() => go('/collection')}>My binder</button>
+        <p class="sm">{t('You need a card before you can offer one. Or offer Flies.')}</p>
+        <button class="btn btn-go" onclick={() => go('/collection')}>{t('My binder')}</button>
       </div>
     {:else}
-      <p class="lead">Tap the card you're putting on the table. The swap is all or nothing.</p>
+      <p class="lead">{t("Tap the card you're putting on the table. The swap is all or nothing.")}</p>
       <div class="grid">
         {#each mine as c (c.id)}
           <Card id={c.tokenId} w={140} locked={isLocked(c)} selected={give === c.id} onclick={() => { buzz(8); give = c.id }} />
         {/each}
       </div>
       <div class="dock">
-        <button class="btn btn-lg btn-go w" disabled={!giveOk} onclick={() => (step = 'want')}>Next</button>
+        <button class="btn btn-lg btn-go w" disabled={!giveOk} onclick={() => (step = 'want')}>{t('Next')}</button>
       </div>
     {/if}
   {:else if step === 'want'}
@@ -181,7 +182,7 @@
     {#if binder}
       <div class="panel who">
         <span class="av">{binder.avatar}</span>
-        <p><b>{binder.handle}</b>'s binder</p>
+        <p>{t('{who}’s binder', { who: binder.handle })}</p>
       </div>
     {/if}
     {@render kinds(wantKind, (k) => (wantKind = k), giveKind === 'flies')}
@@ -189,16 +190,16 @@
     {#if wantKind === 'flies'}
       <div class="amount">
         <FlyCoin size={34} />
-        <input class="field mono" bind:value={wantFlies} inputmode="decimal" placeholder="your price, like 15" />
+        <input class="field mono" bind:value={wantFlies} inputmode="decimal" placeholder={t('your price, like 15')} />
       </div>
     {:else}
       {#if !binder}
         <p class="lead">
-          Type their card's number. Faster: <button class="inl" onclick={() => go('/trade/scan')}>scan their binder</button>.
+          {t("Type their card's number. Faster:")} <button class="inl" onclick={() => go('/trade/scan')}>{t('scan their binder')}</button>{t('.')}
         </p>
       {/if}
-      <input class="field mono search" bind:value={typed} inputmode="numeric" placeholder={binder ? 'filter by number' : 'card number, like 42'} />
-      {#if typed && results.length === 0}<p class="sm">No card number starts with {typed}.</p>{/if}
+      <input class="field mono search" bind:value={typed} inputmode="numeric" placeholder={binder ? t('filter by number') : t('card number, like 42')} />
+      {#if typed && results.length === 0}<p class="sm">{t('No card number starts with {n}.', { n: typed })}</p>{/if}
       <div class="grid small">
         {#each results as id (id)}
           <div class="pick">
@@ -211,44 +212,44 @@
     <!-- public: on the market for anyone here. Private: only whoever you show the code to. A binder offer is for them -->
     <div class="dock row">
       {#if !giveOk || !wantOk}
-        <button class="btn btn-lg btn-go grow" disabled>Pick what you want</button>
+        <button class="btn btn-lg btn-go grow" disabled>{t('Pick what you want')}</button>
       {:else if binder}
-        <button class="btn btn-lg btn-go grow" onclick={() => make(false)}>Make the offer</button>
+        <button class="btn btn-lg btn-go grow" onclick={() => make(false)}>{t('Make the offer')}</button>
       {:else}
-        <button class="btn btn-lg grow" onclick={() => make(true)}>Make public offer</button>
-        <button class="btn btn-lg btn-go grow" onclick={() => make(false)}>Make private offer</button>
+        <button class="btn btn-lg grow" onclick={() => make(true)}>{t('Make public offer')}</button>
+        <button class="btn btn-lg btn-go grow" onclick={() => make(false)}>{t('Make private offer')}</button>
       {/if}
     </div>
   {:else if step === 'show' && offer}
     <div class="mid">
       <Qr text={`${origin()}#/t/${offer.payload}`} size={240} />
-      <p class="big">Let them scan this, or send them the link.</p>
-      {#if S.wallet?.offers.find((o) => o.id === offer!.id)?.market}<p class="sm">It's on the market too.</p>{/if}
-      <ShareLink url={`${origin()}#/t/${offer.payload}`} title="A swaptoad offer" go />
+      <p class="big">{t('Let them scan this, or send them the link.')}</p>
+      {#if S.wallet?.offers.find((o) => o.id === offer!.id)?.market}<p class="sm">{t("It's on the market too.")}</p>{/if}
+      <ShareLink url={`${origin()}#/t/${offer.payload}`} title={t('A swaptoad offer')} go />
       {@render deal(
         offer.listingFlies ? null : offer.listingTokenId,
         offer.listingFlies ? BigInt(offer.listingFlies) : null,
         offer.paymentFlies ? null : offer.paymentTokenId,
         offer.paymentFlies ? BigInt(offer.paymentFlies) : null,
       )}
-      <p class="wait"><span class="dotty"></span> waiting for their phone to make the swap…</p>
-      <p class="sm">You can leave this screen. The offer stays open and your phone notices when it happens.</p>
-      <button class="btn w" onclick={() => go('/trade')}>Back to trading</button>
+      <p class="wait"><span class="dotty"></span> {t('waiting for their phone to make the swap…')}</p>
+      <p class="sm">{t('You can leave this screen. The offer stays open and your phone notices when it happens.')}</p>
+      <button class="btn w" onclick={() => go('/trade')}>{t('Back to trading')}</button>
     </div>
   {:else if step === 'done' && offer}
     <div class="mid done">
       <Burst emoji={['🤝', '✨', '🎉']} n={16} />
-      <p class="big">Done. The swap went through.</p>
+      <p class="big">{t('Done. The swap went through.')}</p>
       {@render deal(
         offer.listingFlies ? null : offer.listingTokenId,
         offer.listingFlies ? BigInt(offer.listingFlies) : null,
         offer.paymentFlies ? null : offer.paymentTokenId,
         offer.paymentFlies ? BigInt(offer.paymentFlies) : null,
-        'gone',
-        'yours now',
+        t('gone'),
+        t('yours now'),
       )}
-      <p class="sm">Both sides moved in one transaction. Outside of you two, nobody can tell a swap happened.</p>
-      <button class="btn btn-lg btn-go w" onclick={() => go('/collection')}>To my binder</button>
+      <p class="sm">{t('Both sides moved in one transaction. Outside of you two, nobody can tell a swap happened.')}</p>
+      <button class="btn btn-lg btn-go w" onclick={() => go('/collection')}>{t('To my binder')}</button>
     </div>
   {/if}
 </Screen>
