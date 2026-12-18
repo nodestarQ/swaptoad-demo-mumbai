@@ -6,6 +6,7 @@
   import ShareLink from '../../components/ShareLink.svelte'
   import { S, batchCodes, batchStatus, closeBatch, makeBatch, myBatches, origin, run, wallet } from '../../lib/store.svelte'
   import { buzz } from '../../lib/util'
+  import { untrack } from 'svelte'
 
   let batch = $state<InviteCode[]>([])
   let shown = $state<number | null>(null)
@@ -49,7 +50,17 @@
       const inBatch = new Set(batchCodes())
       const ids = Array.from({ length: n }, (_, i) => i).filter((i) => !inBatch.has(i))
       const known = new Map(issued.map((c) => [c.index, c]))
-      issued = (await Promise.all(ids.map((i) => (known.get(i)?.used ? known.get(i)! : wallet().issuedInvite(i))))).reverse()
+      // a code already on screen keeps its signature, only an open one gets asked about again
+      issued = (
+        await Promise.all(
+          ids.map(async (i) => {
+            const k = known.get(i)
+            if (k?.used) return k
+            if (k) return { ...k, used: await wallet().codeUsed(k.code) }
+            return wallet().issuedInvite(i)
+          }),
+        )
+      ).reverse()
     } catch (e) {
       // a busy moment upstream: keep what's on screen, the next round tries again
       console.warn('invite codes', e)
@@ -61,8 +72,10 @@
       }
     }
   }
+  // untracked: loadIssued reads `issued` and the wallet's counters, a tracked read would rerun this effect every time
+  // it sets them, an endless loop that froze the page
   $effect(() => {
-    loadIssued()
+    untrack(loadIssued)
     const t = setInterval(() => document.hidden || loadIssued(), 20_000)
     return () => clearInterval(t)
   })
@@ -82,7 +95,7 @@
     batches = got.filter((b) => b !== null)
   }
   $effect(() => {
-    loadBatches()
+    untrack(loadBatches)
     const t = setInterval(loadBatches, 15_000)
     return () => clearInterval(t)
   })
