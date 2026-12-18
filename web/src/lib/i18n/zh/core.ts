@@ -12,6 +12,9 @@ export default {
   Reload: '刷新',
   'Checking the chain for your cards': '正在链上找你的卡',
   'We are updating swaptoad right now.': 'swaptoad 正在更新中。',
+  // deploy/deploy.sh's default notice, keep the two in sync
+  "We're updating swaptoad. Packs and trades may fail for a minute, wait a moment before starting one.":
+    'swaptoad 正在更新。开卡包和交换可能会失败一分钟左右，稍等一下再开始。',
 
   // ---- shell: top bar, tabs, sheets, busy overlay ----
   '@{handle} on X': 'X 上的 @{handle}',
