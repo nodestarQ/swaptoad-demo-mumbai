@@ -4,7 +4,7 @@
   import { R, back, go } from '../lib/router.svelte'
   import { S } from '../lib/store.svelte'
   import { X_HANDLE } from '../lib/bugs'
-  import { t } from '../lib/i18n.svelte'
+  import { LANG, setLang, t } from '../lib/i18n.svelte'
 
   let {
     title = '',
@@ -35,6 +35,10 @@
       <!-- the main screens share one bar on top: us on X and you, side by side on the right -->
       {#if tabs}
         <div class="bar">
+          <!-- shows the other language: one tap switches the whole app, Me has the same switch -->
+          <button class="box lang" onclick={() => setLang(LANG.code === 'zh' ? 'en' : 'zh')} aria-label={LANG.code === 'zh' ? 'Switch to English' : '切换到中文'} lang={LANG.code === 'zh' ? 'en' : 'zh-CN'}>
+            {LANG.code === 'zh' ? 'EN' : '中文'}
+          </button>
           <!-- on the Me page the X link sits with the other links instead -->
           {#if R.path !== '/me'}<a class="box" href="https://x.com/{X_HANDLE}" target="_blank" rel="noopener noreferrer" aria-label={t('@{handle} on X', { handle: X_HANDLE })}>
             <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"
@@ -104,6 +108,13 @@
     justify-content: flex-end;
     align-items: center;
     gap: 0.5rem;
+  }
+  .lang {
+    font-weight: 800;
+    font-size: 0.85rem;
+    /* EN and 中文 differ in width, the bar shouldn't jump on a switch */
+    min-width: 3.6rem;
+    justify-content: center;
   }
   /* same rounded box as the panels, smaller */
   .box {
